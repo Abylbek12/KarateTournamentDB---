@@ -467,16 +467,16 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
           {/* Header table like Uventex: category | tatami / code | № | date | time (paper); on the screen a tournament band */}
           {print ? (
             <>
-            <div style={{ border: `1.5px solid ${c.border}`, background: c.band }}>
-              <div style={{ display: 'flex', borderBottom: `1.5px solid ${c.border}` }}>
+            <div style={{ border: `2px solid ${c.line}`, background: c.band }}>
+              <div style={{ display: 'flex', borderBottom: `2px solid ${c.line}` }}>
                 <div style={{ ...cell, flex: 1, whiteSpace: 'normal' }}>{bold(tr(lang, 'Категория', 'Категория', 'Category'))}{info.discipline} · {info.category}</div>
-                <div style={{ ...cell, ...(print ? { width: 170 } : {}), borderLeft: `1.5px solid ${c.border}` }}>{bold(tr(lang, 'Татами', 'Татами', 'Tatami'))}{info.tatami != null ? `${tr(lang, 'Татами', 'Татами', 'Tatami')} #${info.tatami}` : '—'}</div>
+                <div style={{ ...cell, ...(print ? { width: 170 } : {}), borderLeft: `2px solid ${c.line}` }}>{bold(tr(lang, 'Татами', 'Татами', 'Tatami'))}{info.tatami != null ? `${tr(lang, 'Татами', 'Татами', 'Tatami')} #${info.tatami}` : '—'}</div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap' }}>
                 <div style={{ ...cell, ...w(190) }}>{bold(tr(lang, 'Код', 'Код', 'Code'))}{info.code}</div>
                 <div style={{ ...cell, ...(print ? { flex: 1 } : w(90)) }}>{bold('№')}{info.protocol ?? '—'}</div>
                 <div style={{ ...cell, ...w(170) }}>{bold(tr(lang, 'Дата', 'Күнү', 'Date'))}{info.date || '—'}</div>
-                <div style={{ ...cell, ...w(170), ...(print ? { borderLeft: `1.5px solid ${c.border}` } : {}) }}>{bold(tr(lang, 'Время', 'Убакыт', 'Time'))}{info.time || '—'}</div>
+                <div style={{ ...cell, ...w(170), ...(print ? { borderLeft: `2px solid ${c.line}` } : {}) }}>{bold(tr(lang, 'Время', 'Убакыт', 'Time'))}{info.time || '—'}</div>
               </div>
             </div>
             </>
@@ -504,7 +504,7 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
               {referees.map((r) => (
                 <div key={r} style={{ minWidth: 0 }}>
                   {/* Space for a handwritten signature, then the line across the column */}
-                  <div style={{ height: 40, borderBottom: '1.5px solid #6b7280' }} />
+                  <div style={{ height: 40, borderBottom: `2px solid ${AO_GRAY}` }} />
                   <div style={{ paddingTop: 4, fontSize: 11, color: '#444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r}</div>
                 </div>
               ))}
@@ -536,7 +536,7 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
           ].map(([label, who]) => (
             <div key={label} style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: 520 }}>
               <b style={{ whiteSpace: 'nowrap' }}>{label}:</b>
-              <span style={{ flex: 1, borderBottom: '1.5px solid #9aa3ad', fontSize: 12, paddingBottom: 1 }}>{who || ''}</span>
+              <span style={{ flex: 1, borderBottom: `2px solid ${AO_GRAY}`, fontSize: 12, paddingBottom: 1 }}>{who || ''}</span>
             </div>
           ))}
         </div>

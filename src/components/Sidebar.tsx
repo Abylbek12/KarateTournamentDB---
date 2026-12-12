@@ -86,6 +86,8 @@ interface SidebarProps {
   onLockedTab?: (label: string) => void;
   /** Inside the tournament workflow: the menu shows its numbered stages and the current one. */
   workflow?: { eventId: string; title: string; step: number; done: Record<number, boolean>; onStep: (n: number) => void };
+  /** The workflow will appear once tournaments load: keep its place so the menu does not jump. */
+  workflowPending?: boolean;
 }
 
 interface NavItem {
@@ -151,7 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleMobile,
   language: propLanguage,
   onOpenPrivacyModal,
-  onLockedTab, workflow}) => {
+  onLockedTab, workflow, workflowPending}) => {
   const appContext = useApp();
   const language = propLanguage || appContext.language;
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -376,13 +378,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isMobileOpen && <div onClick={onToggleMobile} className="fixed inset-0 z-40 bg-black/50 lg:hidden" aria-hidden="true" />}
 
       <aside
-        className={`theme-keep fixed lg:sticky top-0 h-[100dvh] z-40 flex flex-col bg-[var(--app-surface)] border-r border-[var(--app-border)] transition-all duration-200 shrink-0 select-none ${
-          compact ? 'w-72 lg:w-[68px]' : 'w-72 max-w-[85vw] lg:w-60'
+        className={`theme-keep fixed lg:sticky top-0 h-[100dvh] z-40 flex flex-col bg-[var(--app-surface)] border-r-2 border-[var(--app-text-primary)] transition-all duration-200 shrink-0 select-none ${
+          compact ? 'w-72 lg:w-[68px]' : 'w-72 max-w-[85vw] lg:w-64'
         } ${isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'}`}
         aria-label={tr('Главное меню', 'Негизги меню', 'Main menu')}
       >
         {/* Brand */}
-        <div className="h-14 px-3.5 flex items-center justify-between border-b border-[var(--app-border)] shrink-0">
+        <div className="h-14 sm:h-15 px-3.5 flex items-center justify-between border-b-2 border-[var(--app-text-primary)] shadow-[inset_0_3px_0_var(--accent)] shrink-0">
           {compact ? (
             <button
               onClick={() => setIsCollapsed(false)}
@@ -415,15 +417,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
-          {/* Tournament workflow: the menu turns into the list of numbered stages, current one highlighted */}
+          {/* Tournament workflow: pinned under the brand (does not scroll away), fixed height for any title,
+              rows with the same height and padding as the rest of the menu in every state */}
+          {!workflow && workflowPending && activeTab === 'manage' && (
+            <div className="shrink-0 px-2.5 pt-3 pb-2 border-b border-[var(--app-border)]" aria-hidden="true">
+              <div className="rounded-xl border-2 border-[var(--app-border)] p-1.5 animate-pulse">
+                {!compact && <div className="px-2 pt-1 pb-1.5"><div className="h-4" /><div className="h-10 rounded bg-[var(--app-surface-subtle)]" /></div>}
+                <div className="space-y-0.5">
+                  {WORKFLOW_STEPS.map((st) => <div key={st.n} className="h-10 rounded-lg bg-[var(--app-surface-subtle)]" />)}
+                </div>
+              </div>
+            </div>
+          )}
           {workflow && activeTab === 'manage' && (
-            <div className="rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)]/40 p-1.5">
+            <div className="shrink-0 px-2.5 pt-3 pb-2 border-b border-[var(--app-border)] max-h-[55%] overflow-y-auto">
+            <div className="rounded-xl border-2 border-[var(--accent)]/40 bg-[var(--accent-soft)]/40 p-1.5">
               {!compact && (
                 <div className="px-2 pt-1 pb-1.5">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">{tr('Управление турниром', 'Мелдешти башкаруу', 'Run the tournament')}</div>
-                  <div className="text-sm font-semibold leading-tight text-[var(--app-text-primary)] break-words [overflow-wrap:anywhere]" translate="no" title={workflow.title}>{workflow.title}</div>
+                  <div className="min-h-4 leading-4 text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">{tr('Управление турниром', 'Мелдешти башкаруу', 'Run the tournament')}</div>
+                  <div className="text-sm font-semibold leading-5 min-h-10 text-[var(--app-text-primary)] break-words [overflow-wrap:break-word] hyphens-auto" translate="no" title={workflow.title}>{workflow.title}</div>
                 </div>
               )}
               <ol className="space-y-0.5">
@@ -442,8 +454,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           workflow.onStep(st.n);
                           if (isMobileOpen) onToggleMobile();
                         }}
-                        className={`flex items-center gap-2.5 rounded-lg ${compact ? 'justify-center p-2' : 'px-2 py-1.5 min-h-[38px]'} ${
-                          current ? 'bg-[var(--accent)] text-white font-semibold' : 'text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-subtle)] hover:text-[var(--app-text-primary)]'
+                        className={`flex items-center gap-2.5 rounded-lg border-2 font-medium ${compact ? 'justify-center h-10 px-0' : 'px-2.5 py-1.5 min-h-10'} ${
+                          current ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-transparent text-[var(--app-text-secondary)] hover:bg-[var(--app-surface-subtle)] hover:text-[var(--app-text-primary)]'
                         }`}
                       >
                         <span
@@ -453,14 +465,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         >
                           {done && !current ? <Check className="w-3.5 h-3.5" /> : st.n}
                         </span>
-                        {!compact && <span className="text-sm truncate">{stepText(language, st.label)}</span>}
+                        {!compact && <span className="text-sm flex-1 min-w-0 leading-5 break-words [overflow-wrap:break-word] hyphens-auto">{stepText(language, st.label)}</span>}
                       </a>
                     </li>
                   );
                 })}
               </ol>
             </div>
+            </div>
           )}
+
+        {/* Navigation */}
+        <nav className={`flex-1 min-h-0 overflow-y-auto px-2.5 py-3 space-y-4 ${compact ? '[scrollbar-width:none]' : '[scrollbar-gutter:stable]'}`}>
           {sections.map((section) => (
             <div key={section.key}>
               {section.title && !compact && (
@@ -489,11 +505,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         aria-disabled="true"
                         title={`${item.label} — ${tr('только для организатора', 'уюштуруучу үчүн гана', 'organizer only')}`}
                         className={`w-full flex items-center gap-3 rounded-lg text-left cursor-not-allowed text-[var(--app-text-muted)] opacity-60 hover:opacity-80 ${
-                          compact ? 'justify-center p-2.5' : 'px-3 py-2 min-h-[40px]'
+                          compact ? 'justify-center h-10 px-0' : 'px-3 py-2 min-h-10'
                         }`}
                       >
                         <Icon className="w-[18px] h-[18px] shrink-0" />
-                        {!compact && <span className="text-sm truncate flex-1">{item.label}</span>}
+                        {!compact && <span className="text-sm flex-1 min-w-0 leading-5 break-words [overflow-wrap:break-word] hyphens-auto">{item.label}</span>}
                         {!compact && <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
                       </button>
                     );
@@ -549,8 +565,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       }}
                       title={item.label}
                       aria-current={active ? 'page' : undefined}
-                      className={`group w-full flex items-center gap-3 rounded-lg text-left transition-colors cursor-pointer ${
-                        compact ? 'justify-center p-2.5' : 'px-3 py-2 min-h-[40px]'
+                      className={`group w-full flex items-center gap-3 rounded-lg text-left font-medium transition-colors cursor-pointer ${
+                        compact ? 'justify-center h-10 px-0' : 'px-3 py-2 min-h-10'
                       } ${dragging?.id === item.id && dragging.section === section.key ? 'opacity-40' : ''} ${
                         dropTarget?.id === item.id && dropTarget.section === section.key
                           ? dropTarget.after
@@ -559,12 +575,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           : ''
                       } ${
                         active
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)] shadow-[inset_3px_0_0_var(--accent)]'
                           : 'text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)] hover:bg-[var(--app-surface-subtle)]'
                       }`}
                     >
                       <Icon className="w-[18px] h-[18px] shrink-0" />
-                      {!compact && <span className="text-sm truncate flex-1">{item.label}</span>}
+                      {!compact && <span className="text-sm flex-1 min-w-0 leading-5 break-words [overflow-wrap:break-word] hyphens-auto">{item.label}</span>}
                       {!compact && item.badge && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">{item.badge}</span>
                       )}

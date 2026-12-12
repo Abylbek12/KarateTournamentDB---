@@ -3,8 +3,9 @@
 
 /* =============================================================================
    APSATAROV DESIGN SYSTEM — sport contrast + Japanese minimalism
-   Light: washi white, sumi-ink text, hinomaru red accent.
-   Dark:  ink black surfaces, white text, the same red (lighter shade for text).
+   Karate high contrast: deep black, pure white, one red accent, strict geometric lines.
+   Light: pure white surfaces, black text and frame lines, red accent.
+   Dark:  black surfaces, white text and frame lines, the same red (lighter shade for text).
    Every text colour pair below passes WCAG AA (4.5:1) on its surfaces.
    AKA / AO colours and the Uventex bracket style use their own classes and are not touched here.
    ============================================================================= */
@@ -12,9 +13,11 @@
 @theme {
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  /* Stricter, calmer corners */
-  --radius-2xl: 0.75rem;
-  --radius-3xl: 1rem;
+  /* Strict geometric corners (karate high-contrast style, 12.12.2026) */
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.5rem;
+  --radius-3xl: 0.75rem;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -29,22 +32,22 @@
   text-rendering: optimizeLegibility;
 
   /* Light theme */
-  --app-bg: #f4f4f2;
+  --app-bg: #f5f5f5;
   --app-surface: #ffffff;
-  --app-surface-subtle: #efefec;
-  --app-surface-muted: #e6e6e2;
-  --app-border: #dcdcd7;
-  --app-border-strong: #b9b9b2;
-  --app-text-primary: #111214;
-  --app-text-secondary: #3b3e45;
-  --app-text-muted: #5f636b;
-  --app-shadow-card: 0 1px 2px rgba(17, 18, 20, 0.05), 0 1px 1px rgba(17, 18, 20, 0.03);
+  --app-surface-subtle: #f0f0f0;
+  --app-surface-muted: #e8e8e8;
+  --app-border: #d4d4d4;
+  --app-border-strong: #8a8a8a;
+  --app-text-primary: #0a0a0a;
+  --app-text-secondary: #2b2b2b;
+  --app-text-muted: #555555;
+  --app-shadow-card: 0 1px 0 rgba(10, 10, 10, 0.06);
 
   /* Brand accent: hinomaru red (buttons, links, active tabs) */
-  --accent: #c8102e;
-  --accent-fill: #c8102e;
-  --accent-strong: #a00d25;
-  --accent-soft: #fbe9ec;
+  --accent: #d0021b;
+  --accent-fill: #d0021b;
+  --accent-strong: #a50016;
+  --accent-soft: #fde8ea;
   --danger-soft: #fdf0f0;
   --danger-border: #f3caca;
 
@@ -57,26 +60,28 @@
 }
 
 html.dark {
-  --app-bg: #0b0d10;
-  --app-surface: #14171c;
-  --app-surface-subtle: #1b1f26;
-  --app-surface-muted: #111418;
-  --app-border: #2a2f38;
-  --app-border-strong: #3a414d;
-  --app-text-primary: #f3f4f6;
-  --app-text-secondary: #b6bcc6;
-  --app-text-muted: #8f97a3;
-  --app-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.02);
+  --app-bg: #000000;
+  --app-surface: #0d0d0d;
+  --app-surface-subtle: #171717;
+  --app-surface-muted: #080808;
+  --app-border: #2e2e2e;
+  --app-border-strong: #5c5c5c;
+  --app-text-primary: #ffffff;
+  --app-text-secondary: #cfcfcf;
+  --app-text-muted: #9e9e9e;
+  --app-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.04);
 
   /* In the dark theme the accent used for text and borders is lighter (readable on black);
      filled buttons keep the deep red so white text on them stays readable. */
-  --accent: #ff6b7d;
-  --accent-fill: #c41e3a;
-  --accent-strong: #a8182f;
-  --accent-soft: #2a1418;
+  --accent: #ff4458;
+  --accent-fill: #d0021b;
+  --accent-strong: #a50016;
+  --accent-soft: #2a0a0f;
   --danger-soft: #2a1b20;
   --danger-border: #4a2a31;
 }
+/* The page canvas (old hard-coded #f0f2f5 in App.tsx) follows the palette in the light theme too */
+html:not(.dark) .bg-\[\#f0f2f5\] { background-color: var(--app-bg); }
 html.dark .bg-\[var\(--accent\)\],
 html.dark .hover\:bg-\[var\(--accent\)\]:hover {
   background-color: var(--accent-fill);
@@ -238,9 +243,10 @@ html, body {
 header {
   backdrop-filter: blur(12px);
 }
-html:not(.dark) header { background-color: color-mix(in srgb, var(--app-bg) 92%, transparent); border-color: var(--app-border); }
-html.dark header { background-color: color-mix(in srgb, var(--app-bg) 92%, transparent); border-color: var(--app-border); }
-aside { background-color: var(--app-surface); border-color: var(--app-border); }
+html:not(.dark) header { background-color: color-mix(in srgb, var(--app-bg) 92%, transparent); border-color: var(--app-text-primary); }
+html.dark header { background-color: color-mix(in srgb, var(--app-bg) 92%, transparent); border-color: var(--app-text-primary); }
+/* Strict frame: black (white in dark theme) lines around the top bar and side menu */
+aside { background-color: var(--app-surface); border-color: var(--app-text-primary); }
 footer { background-color: var(--app-surface-subtle); border-color: var(--app-border); color: var(--app-text-secondary); }
 
 input, select, textarea {

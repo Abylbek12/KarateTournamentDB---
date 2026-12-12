@@ -418,7 +418,7 @@ export const PublicBracketsView: React.FC<BaseProps & { eventCategories?: EventC
         <>
           <CategoryPicker cats={cats} bouts={eventBouts} active={active} onPick={setCatId} language={language} />
           {/* Wide bracket like Uventex: scrolls sideways on a phone, nothing is squeezed */}
-          <div className="overflow-x-auto rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] p-3 [-webkit-overflow-scrolling:touch]">
+          <div className="overflow-x-auto rounded-xl border-2 border-[var(--app-text-primary)] bg-[var(--app-surface)] p-3 [-webkit-overflow-scrolling:touch]">
             {active && (
               <BracketTree
                 bouts={eventBouts}
