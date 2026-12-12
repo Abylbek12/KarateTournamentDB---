@@ -362,3 +362,94 @@ h3 {
 /* Hide scrollbars on horizontally scrolling chip rows */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* =============================================================================
+   SUMI-E DECOR (12.12.2026, variant A chosen by the owner)
+   Thin red brush strokes and the enso circle, drawn with our own inline SVG (no images, no fonts, no services).
+   - Page titles (h1 in <main>): a brush stroke under the title, painted once (reduced motion: shown at once).
+   - Active side-menu item and active tournament tab: a short brush stroke under the label.
+   - Top bar: a faint enso circle behind the buttons (pointer-events: none, does not affect reading).
+   Not on tatami screens and the console (motion-* blocks, full-screen .fixed layers, .no-brush) or in print.
+   ============================================================================= */
+:root {
+  --brush-stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 14' preserveAspectRatio='none'%3E%3Cpath d='M2 9C30 4 80 2.5 150 3.5c40 .5 72 1.5 88 3-24 1.5-68 3-118 4S30 12 4 12Z' fill='%23d0021b'/%3E%3Cpath d='M40 6.2c50-1.4 110-1.6 165-.6' stroke='%23d0021b' stroke-width='.6' fill='none' opacity='.55'/%3E%3C/svg%3E");
+  --enso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M74 18C58 8 30 10 17 32 4 54 16 84 44 89c26 4 46-15 44-39-1-10-5-17-10-22' fill='none' stroke='%23d0021b' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M70 16C55 9 34 12 22 28' fill='none' stroke='%23d0021b' stroke-width='2' stroke-linecap='round' opacity='.5'/%3E%3C/svg%3E");
+  --enso-opacity: 0.28;
+}
+html.dark {
+  --brush-stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 14' preserveAspectRatio='none'%3E%3Cpath d='M2 9C30 4 80 2.5 150 3.5c40 .5 72 1.5 88 3-24 1.5-68 3-118 4S30 12 4 12Z' fill='%23ff4458'/%3E%3Cpath d='M40 6.2c50-1.4 110-1.6 165-.6' stroke='%23ff4458' stroke-width='.6' fill='none' opacity='.55'/%3E%3C/svg%3E");
+  --enso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M74 18C58 8 30 10 17 32 4 54 16 84 44 89c26 4 46-15 44-39-1-10-5-17-10-22' fill='none' stroke='%23ff4458' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M70 16C55 9 34 12 22 28' fill='none' stroke='%23ff4458' stroke-width='2' stroke-linecap='round' opacity='.5'/%3E%3C/svg%3E");
+  --enso-opacity: 0.32;
+}
+
+@keyframes brushIn {
+  from { background-size: 0 var(--brush-h, 7px); }
+}
+
+/* Page titles: brush stroke under the text (works for block and flex titles alike) */
+main h1:not(.no-brush, .motion-instant *, .motion-fast *, .fixed *) {
+  --brush-h: 7px;
+  padding-bottom: 0.7rem !important;
+  background-image: var(--brush-stroke);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: min(9.5rem, 70%) var(--brush-h);
+  animation: brushIn 520ms var(--motion-ease) 80ms both;
+}
+main :where(.text-center) h1:not(.no-brush, .motion-instant *, .motion-fast *, .fixed *),
+main h1.text-center:not(.no-brush) {
+  background-position: center bottom;
+}
+@media (min-width: 768px) {
+  main :where(.md\:text-left) h1:not(.no-brush) { background-position: left bottom; }
+}
+
+/* Active item of the side menu: brush under the label */
+aside a[aria-current="page"] > span.flex-1 {
+  --brush-h: 5px;
+  padding-bottom: 5px;
+  background-image: var(--brush-stroke);
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: min(7rem, 100%) var(--brush-h);
+}
+
+/* Active tab (tournament page tabs and any tab marked .brush-tab) */
+.brush-tab {
+  --brush-h: 6px;
+  background-image: var(--brush-stroke);
+  background-repeat: no-repeat;
+  background-position: center bottom 1px;
+  background-size: calc(100% - 0.75rem) var(--brush-h);
+}
+
+/* Top bar: a faint enso circle, partly cut by the bar edge like a stamp of ink */
+header.sumi-header::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: clamp(9rem, 32%, 22rem);
+  width: 5.5rem;
+  background: var(--enso) no-repeat center 35% / 5.5rem 5.5rem;
+  opacity: var(--enso-opacity);
+  pointer-events: none;
+  z-index: -1;
+}
+@media (max-width: 640px) {
+  header.sumi-header::before { right: 5.75rem; width: 3.75rem; background-size: 3.75rem 3.75rem; }
+}
+
+/* Empty states: enso drawn around the icon */
+.enso-ring { position: relative; display: flex; align-items: center; justify-content: center; }
+.enso-ring::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  background: var(--enso) no-repeat center / contain;
+  pointer-events: none;
+}
+
+@media print {
+  main h1, aside a > span, .brush-tab { background-image: none !important; padding-bottom: 0 !important; }
+  header.sumi-header::before, .enso-ring::before { display: none !important; }
+}

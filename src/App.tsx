@@ -1085,7 +1085,7 @@ function AppContent() {
       {/* Main Stretched Content Canvas */}
       <div className="flex-1 flex flex-col h-full min-w-0 overflow-y-auto bg-[#f0f2f5]">
         {/* Top Context Bar: top navigation header (Responsive for Mobile, Tablet & Desktop) */}
-        <header className="sticky top-0 z-30 bg-[#f0f2f5] px-3 sm:px-6 h-14 sm:h-15 flex items-center justify-between gap-2 shrink-0 border-b-2 border-[var(--app-text-primary)] shadow-[inset_0_3px_0_var(--accent)]">
+        <header className="sumi-header sticky top-0 z-30 bg-[#f0f2f5] px-3 sm:px-6 h-14 sm:h-15 flex items-center justify-between gap-2 shrink-0 border-b-2 border-[var(--app-text-primary)] shadow-[inset_0_3px_0_var(--accent)]">
           {/* Left: Brand Logo & Social Icons */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Mobile Hamburger Button (40x40px touch target) */}

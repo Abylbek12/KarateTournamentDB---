@@ -268,7 +268,7 @@ export const AthletesPanel: React.FC<{ user: AuthenticatedUserProfile; onNewEntr
 
       {roster.loaded && roster.athletes.length === 0 && editing !== 'new' && (
         <div className="rounded-2xl border border-dashed border-[var(--app-border)] p-10 text-center">
-          <Users className="w-8 h-8 mx-auto text-[var(--app-text-muted)]" />
+          <span className="enso-ring mx-auto w-14 h-14"><Users className="w-7 h-7 text-[var(--app-text-muted)]" /></span>
           <div className="mt-3 font-semibold text-[var(--app-text-primary)]">{tl(language, 'Пока никого нет', 'Азырынча эч ким жок', 'Nobody here yet')}</div>
           <div className="text-sm text-[var(--app-text-muted)] mt-1">
             {tl(language, 'Нажмите «Добавить спортсмена». Спортсмены из новых заявок попадут сюда сами.', '«Спортчу кошуу» баскычын басыңыз. Жаңы табыштамалардагы спортчулар бул жерге өздөрү түшөт.', 'Tap «Add athlete». Athletes from new entries are added here automatically.')}

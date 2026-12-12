@@ -294,7 +294,7 @@ export const LiveNowPanel: React.FC<CommunityProps & { onOpen: (t: Tournament) =
         <CardsSkeleton count={2} label={['Загружаем бои…', 'Беттештер жүктөлүүдө…', 'Loading bouts…']} />
       ) : rows.length === 0 ? (
         <div className="animate-fadeIn rounded-2xl border border-dashed border-[var(--app-border-strong)] bg-[var(--app-surface)] px-6 py-12 text-center">
-          <span className="mx-auto w-14 h-14 rounded-full bg-[var(--app-surface-subtle)] flex items-center justify-center">
+          <span className="enso-ring mx-auto w-14 h-14 rounded-full">
             <Radio className="w-7 h-7 text-[var(--app-text-muted)]" aria-hidden />
           </span>
           <div className="mt-3 font-semibold text-[var(--app-text-primary)]">

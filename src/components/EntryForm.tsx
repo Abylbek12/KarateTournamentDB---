@@ -425,7 +425,7 @@ export const EntryForm: React.FC<EntryFormProps> = ({ tournaments, categories, p
   if (open.length === 0 && !canSetup) {
     return (
       <div className="theme-keep rounded-2xl border border-dashed border-[var(--app-border)] p-10 text-center">
-        <ClipboardList className="w-8 h-8 mx-auto text-[var(--app-text-muted)]" />
+        <span className="enso-ring mx-auto w-14 h-14"><ClipboardList className="w-7 h-7 text-[var(--app-text-muted)]" /></span>
         <div className="mt-3 font-semibold text-[var(--app-text-primary)]">{tl(language, 'Сейчас нет турниров с открытым приёмом заявок', 'Азыр табыштама кабыл алынган мелдештер жок', 'No tournaments are taking entries right now')}</div>
         <div className="text-sm text-[var(--app-text-muted)] mt-1">{tl(language, 'Как только организатор добавит категории, здесь можно будет подать заявку.', 'Уюштуруучу категорияларды кошкондо, бул жерден табыштама берсе болот.', 'Once the organizer adds categories, you can enter here.')}</div>
         {waiting.length > 0 && <div className="mt-4 max-w-xl mx-auto">{waitingNote(waiting)}</div>}

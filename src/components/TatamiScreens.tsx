@@ -286,7 +286,7 @@ export const TatamiControl: React.FC<{
       <div className="theme-keep fixed inset-0 bg-[var(--app-bg)] flex items-center justify-center p-6">
         <div className="max-w-md text-center space-y-3">
           <Tv className="w-10 h-10 mx-auto text-[var(--app-text-muted)]" />
-          <h1 className="text-xl font-semibold text-[var(--app-text-primary)]">{tr(lang, 'Ссылка пульта недействительна', 'Пульттун шилтемеси жараксыз', 'The console link is not valid')}</h1>
+          <h1 className="no-brush text-xl font-semibold text-[var(--app-text-primary)]">{tr(lang, 'Ссылка пульта недействительна', 'Пульттун шилтемеси жараксыз', 'The console link is not valid')}</h1>
           <p className="text-[var(--app-text-secondary)]">{tr(lang, 'Срок действия QR-кода истёк или организатор создал новый. Попросите новый QR-код на странице «Экраны, QR-коды и видео».', 'QR-коддун мөөнөтү бүттү же уюштуруучу жаңысын түздү. «Экрандар, QR жана видео» барагынан жаңы QR-код сураңыз.', 'The QR code expired or the organizer made a new one. Ask for a new QR code from «Screens, QR codes & video».')}</p>
         </div>
       </div>
@@ -296,7 +296,7 @@ export const TatamiControl: React.FC<{
   if (!bout || showList) {
     return (
       <div className="theme-keep min-h-screen bg-[var(--app-bg)] p-4 space-y-3">
-        <h1 className="text-xl font-semibold text-[var(--app-text-primary)]">{tr(lang, 'Татами', 'Татами', 'Tatami')} {tatamiNumber} · {tr(lang, 'выберите бой', 'беттешти тандаңыз', 'choose a bout')}</h1>
+        <h1 className="no-brush text-xl font-semibold text-[var(--app-text-primary)]">{tr(lang, 'Татами', 'Татами', 'Tatami')} {tatamiNumber} · {tr(lang, 'выберите бой', 'беттешти тандаңыз', 'choose a bout')}</h1>
         {list.length === 0 && <p className="text-[var(--app-text-muted)]">{tr(lang, 'На этом татами пока нет поединков.', 'Бул татамиде азырынча беттеш жок.', 'No bouts on this tatami yet.')}</p>}
         {list.map((b) => (
           <button

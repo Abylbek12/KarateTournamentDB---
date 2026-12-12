@@ -418,6 +418,7 @@ export const TournamentShowcase: React.FC<TournamentShowcaseProps> = ({
 
       {upcoming.length === 0 && !loadFailed && !(loading && tournaments.length === 0) && (
         <div className="rounded-2xl border border-dashed border-[var(--app-border)] p-10 text-center">
+          <span className="enso-ring mx-auto mb-3 w-12 h-12" aria-hidden />
           <div className="text-[var(--app-text-primary)] font-semibold">
             {query || region !== 'all' ? tr('Турниров не найдено', 'Мелдеш табылган жок', 'No tournaments found') : tr('Скоро здесь появятся турниры', 'Жакында бул жерде мелдештер пайда болот', 'Tournaments will appear here soon')}
           </div>

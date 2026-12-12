@@ -130,7 +130,7 @@ const EventHeader: React.FC<{
             onClick={() => onNavigateAction(tab.id)}
             className={`px-3.5 py-2 text-sm whitespace-nowrap border-b-2 -mb-px cursor-pointer ${
               active === tab.id
-                ? 'border-[var(--accent)] text-[var(--accent)] font-semibold'
+                ? 'brush-tab border-transparent text-[var(--app-text-primary)] font-semibold'
                 : 'border-transparent text-[var(--app-text-secondary)] hover:text-[var(--app-text-primary)]'
             }`}
           >
@@ -148,7 +148,7 @@ const LoadingState: React.FC<{ language: Lang; text: [string, string, string]; v
 
 const EmptyState: React.FC<{ language: Lang; text: [string, string, string] }> = ({ language, text }) => (
   <div className="animate-fadeIn rounded-2xl border border-dashed border-[var(--app-border-strong)] bg-[var(--app-surface)] px-6 py-12 text-center">
-    <span className="mx-auto w-14 h-14 rounded-full bg-[var(--app-surface-subtle)] flex items-center justify-center">
+    <span className="enso-ring mx-auto w-14 h-14 rounded-full">
       <Trophy className="w-7 h-7 text-[var(--app-text-muted)]" aria-hidden />
     </span>
     <div className="mt-3 font-semibold text-[var(--app-text-primary)]">{t(language, ...text)}</div>
