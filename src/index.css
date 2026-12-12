@@ -449,7 +449,31 @@ header.sumi-header::before {
   pointer-events: none;
 }
 
+/* Background watermark: a sumi-e dragon (our own drawing, public/sumi-dragon.svg), barely visible.
+   It sits on the page canvas behind everything: cards are opaque, so text on them is never covered;
+   page titles over it stay at full contrast (the ink is ~5 %). The colour follows the theme text colour. */
+.sumi-canvas { isolation: isolate; }
+.sumi-canvas::before {
+  content: "";
+  position: fixed;
+  right: 1.5vw;
+  bottom: 1vh;
+  width: min(600px, 50vw);
+  aspect-ratio: 640 / 610;
+  background-color: var(--app-text-primary);
+  -webkit-mask: url("/sumi-dragon.svg") center / contain no-repeat;
+  mask: url("/sumi-dragon.svg") center / contain no-repeat;
+  opacity: var(--watermark-opacity, 0.045);
+  pointer-events: none;
+  z-index: -1;
+}
+html.dark { --watermark-opacity: 0.06; }
+@media (max-width: 1024px) {
+  /* Phones and tablets: above the bottom bar, a little larger relative to the screen */
+  .sumi-canvas::before { width: min(420px, 82vw); bottom: calc(4.5rem + env(safe-area-inset-bottom)); right: -6vw; }
+}
+
 @media print {
   main h1, aside a > span, .brush-tab { background-image: none !important; padding-bottom: 0 !important; }
-  header.sumi-header::before, .enso-ring::before { display: none !important; }
+  header.sumi-header::before, .enso-ring::before, .sumi-canvas::before { display: none !important; }
 }
