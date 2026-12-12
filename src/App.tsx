@@ -1065,37 +1065,17 @@ function AppContent() {
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-[#f0f2f5] text-slate-800 font-sans selection:bg-blue-600 selection:text-white">
       {/* Fixed Left Sidebar */}
+      {/* Global side menu: a fixed skeleton that depends only on role and language (src/utils/menu.ts).
+          Never pass the tournament, section content or a workflow step here — scripts/test-menu.ts guards this. */}
       <Sidebar
         activeTab={activeTab}
         onTabChange={(tab) => navigateWithHash(tab)}
-        tournamentRules={tournamentRules}
-        onRulesChange={setTournamentRules}
         currentUserRole={effectiveRole}
-        onRoleChange={requestRoleChange}
-        selectedTournament={selectedTournament}
-        onOpenResetDialog={() => setIsResetModalOpen(true)}
-        onExportSql={handleExportSql}
-        onOpenManualControl={() => setIsGlobalManualModalOpen(true)}
         isMobileOpen={isMobileNavOpen}
         onToggleMobile={() => setIsMobileNavOpen(!isMobileNavOpen)}
         language={language}
         onOpenPrivacyModal={() => { window.location.hash = legalHash('privacy'); }}
         onLockedTab={showLockedNotice}
-        workflow={
-          activeTab === 'manage' && canAccess('manage', effectiveRole) && tournamentsLoaded
-            ? {
-                eventId: selectedEvent.id,
-                title: eventTitle(selectedEvent, language),
-                step: workflowStep,
-                done: workflowStatus(selectedEvent.id, eventCategories, participants, bouts).done,
-                onStep: (n) => {
-                  setWorkflowStep(n);
-                  document.querySelector('main')?.parentElement?.scrollTo({ top: 0 });
-                }
-              }
-            : undefined
-        }
-        workflowPending={activeTab === 'manage' && canAccess('manage', effectiveRole) && !tournamentsLoaded}
       />
 
       {/* Main Stretched Content Canvas */}
