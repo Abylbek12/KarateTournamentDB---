@@ -123,6 +123,9 @@ const RESULTS_W = 230;
 // Screen accents: navy band, gold for the final / champion and the lit path, medal colors
 const NAVY = '#14213d';
 const GOLD = '#c9971c';
+// Bracket frames: AKA red, AO gray dark enough to read as strongly as the black winner frame
+const AKA_RED = '#d7261e';
+const AO_GRAY = '#5f6873';
 const GOLD_TEXT = '#8a6400';
 const MEDAL: Record<string, string> = { '1': '#e3b341', '2': '#8f99a6', '3': '#b26b2e', '4': '#9aa3ad' };
 // Animations of the screen bracket (none on paper; off with «reduce motion»)
@@ -204,9 +207,11 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
   // Uventex colors: AKA (upper slot) red, AO (lower slot) gray; the winner's slot and path dark.
   // Athlete blocks are always white with dark text, also in the dark theme; lines follow the theme on screen.
   const c = print
-    ? { text: '#111', muted: '#555', border: '#444', bg: '#fff', line: '#8a929c', lineSoft: '#d3d7dc', aka: '#e0453a', ao: '#8a929c', akaSoft: '#f2b8b2', aoSoft: '#d3d7dc', win: '#111', path: '#111', band: '#fff', cardText: '#111', cardMuted: '#555' }
-    : { text: 'var(--app-text-primary)', muted: 'var(--app-text-muted)', border: 'var(--app-border)', bg: '#fff', line: 'var(--app-text-muted)', lineSoft: 'var(--app-border)', aka: '#e0453a', ao: '#8a929c', akaSoft: '#f2b8b2', aoSoft: '#d3d7dc', win: '#111', path: 'var(--app-text-primary)', band: 'var(--app-surface)', cardText: '#111', cardMuted: '#5b6470' };
-  const frame = print ? 1.25 : 1.5;
+    ? { text: '#111', muted: '#555', border: '#444', bg: '#fff', line: AO_GRAY, lineSoft: AO_GRAY, aka: AKA_RED, ao: AO_GRAY, akaSoft: AKA_RED, aoSoft: AO_GRAY, win: '#111', path: '#111', band: '#fff', cardText: '#111', cardMuted: '#555' }
+    : { text: 'var(--app-text-primary)', muted: 'var(--app-text-muted)', border: 'var(--app-border)', bg: '#fff', line: 'var(--app-text-muted)', lineSoft: 'var(--app-text-muted)', aka: AKA_RED, ao: AO_GRAY, akaSoft: AKA_RED, aoSoft: AO_GRAY, win: 'var(--app-text-primary)', path: 'var(--app-text-primary)', band: 'var(--app-surface)', cardText: '#111', cardMuted: '#5b6470' };
+  // One bold width for every frame and line: red, gray and the dark winner look equally strong
+  const frame = print ? 2 : 2.5;
+  const lineW = print ? 1.75 : 2.25;
 
   const winnerLabel = (n: number) => `${tr(lang, 'Победитель', 'Жеңүүчү', 'Winner')} #${n}`;
   // «4 боя» / «4 беттеш» / «4 bouts»
@@ -253,9 +258,9 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
     const p = src.kind === 'athlete' ? find(src.id) : undefined;
     const won = !!b?.winnerId && src.kind === 'athlete' && b.winnerId === src.id;
     const score = b && b.status !== 'scheduled' ? (s === 'aka' ? b.akaScore : b.aoScore) : '';
-    // AKA red, AO gray; a slot without a bout (bye) is the same frame, paler; the winner's frame is dark and thicker
+    // AKA red, AO gray, the winner dark; all frames equally bold. A slot without a bout (bye) keeps its frame, only without fill
     const edge = won ? c.win : bye ? (s === 'aka' ? c.akaSoft : c.aoSoft) : s === 'aka' ? c.aka : c.ao;
-    return slot({ p, won, score, label: src.kind === 'winner' ? winnerLabel(src.boutNumber) : '' }, edge, s, s === 'ao' ? { marginTop: d.pair } : undefined, won ? frame + 1 : frame, bye ? 'transparent' : c.bg);
+    return slot({ p, won, score, label: src.kind === 'winner' ? winnerLabel(src.boutNumber) : '' }, edge, s, s === 'ao' ? { marginTop: d.pair } : undefined, frame, bye ? 'transparent' : c.bg);
   };
   const card = (b: Bout | undefined, aka: SideSource, ao: SideSource, style: React.CSSProperties, key: string) => (
     <div key={key} className={!print && b?.status === 'in_progress' ? 'bt-live' : undefined} style={{ position: 'absolute', width: cardW, height: CARD_H, boxSizing: 'border-box', outline: b?.status === 'in_progress' ? `2px solid ${c.aka}` : undefined, outlineOffset: 2, ...style }}>
@@ -281,11 +286,11 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
   // Numbered list in a frame, like Uventex
   const placeRowH = Math.max(26, d.row);
   const resultsBox = (style: React.CSSProperties) => (
-    <div style={{ position: 'absolute', width: resultsW - 14, border: `1.5px solid ${print ? c.border : '#9aa3ad'}`, background: c.bg, fontSize: d.name - 0.5, ...style }}>
+    <div style={{ position: 'absolute', width: resultsW - 14, border: `2px solid ${print ? c.border : AO_GRAY}`, background: c.bg, fontSize: d.name - 0.5, ...style }}>
       {places.map((pl, i) => {
         const p = find(pl.id);
         return (
-          <div key={i} style={{ display: 'flex', gap: 6, padding: '3px 6px', minHeight: placeRowH, boxSizing: 'border-box', borderTop: i ? `1.5px solid ${print ? c.border : '#9aa3ad'}` : undefined, alignItems: 'center' }}>
+          <div key={i} style={{ display: 'flex', gap: 6, padding: '3px 6px', minHeight: placeRowH, boxSizing: 'border-box', borderTop: i ? `2px solid ${print ? c.border : AO_GRAY}` : undefined, alignItems: 'center' }}>
             {print ? (
               <span style={{ fontSize: d.club, color: c.cardText, width: 14 }}>{pl.place}.</span>
             ) : (
@@ -315,7 +320,7 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
     const top = (r: number, local: number) => d.title + ((local - 0.5) * first * UNIT) / Math.max(cols[r].slots.length, 1) - CARD_H / 2;
     const akaMid = (r: number, local: number) => top(r, local) + d.head + d.row / 2;
     const aoMid = (r: number, local: number) => top(r, local) + d.head + d.row * 1.5 + d.pair;
-    // Three kinds of lines: thin gray, pale (slot without a bout) and the dark path of the winner, drawn on top
+    // Lines: gray connectors (also to slots without a bout) and the dark path of the winner on top, all the same width
     const lines: { d: string; kind: 'line' | 'soft' | 'path'; round?: number; who?: string }[] = [];
     // Uventex connector: a short bar joining the pair on its right, then a line to the slot it feeds
     const join = (x1: number, ya: number, yb: number, y2: number, x2: number, kind: 'line' | 'soft', won?: 'aka' | 'ao', round = 0, who?: string) => {
@@ -361,7 +366,7 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
               <div key={col.stage} style={{ position: 'absolute', left: x(r), top: 0, width: cardW, fontSize: d.club + 1, fontWeight: 700, color: c.text }}>{col.stage}</div>
             ) : (
               // Screen: the round as a label with its number of bouts; the final in dark
-              <div key={col.stage} style={{ position: 'absolute', left: x(r), top: 0, maxWidth: cardW, display: 'inline-flex', alignItems: 'center', gap: 6, height: d.title - 6, padding: '0 9px', boxSizing: 'border-box', fontSize: d.club, fontWeight: 700, letterSpacing: 0.2, whiteSpace: 'nowrap', overflow: 'hidden', ...(r === cols.length - 1 && opts.withFinalExtras ? { background: NAVY, color: '#fff' } : { border: `1px solid ${c.border}`, color: c.text }) }}>
+              <div key={col.stage} style={{ position: 'absolute', left: x(r), top: 0, maxWidth: cardW, display: 'inline-flex', alignItems: 'center', gap: 6, height: d.title - 6, padding: '0 9px', boxSizing: 'border-box', fontSize: d.club, fontWeight: 700, letterSpacing: 0.2, whiteSpace: 'nowrap', overflow: 'hidden', ...(r === cols.length - 1 && opts.withFinalExtras ? { background: NAVY, color: '#fff' } : { border: `2px solid ${c.line}`, color: c.text }) }}>
                 {col.stage}
                 <span style={{ fontWeight: 500, opacity: 0.75 }}>· {boutsLabel(col.slots.filter((x2) => x2.bout).length)}</span>
               </div>
@@ -376,8 +381,9 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
                   d={p.d}
                   fill="none"
                   stroke={lit ? GOLD : stroke[p.kind]}
-                  strokeWidth={p.kind === 'path' ? (lit ? 3.5 : 2.25) : 1}
-                  strokeLinejoin="round"
+                  strokeWidth={lit ? lineW + 1.25 : lineW}
+                  strokeLinejoin="miter"
+                  strokeLinecap="square"
                   // Screen: the winner's path draws itself, round after round
                   {...(!print && p.kind === 'path' ? { pathLength: 1, className: 'bt-draw', style: { animationDelay: `${(p.round || 0) * 0.22}s` } } : {})}
                 />
@@ -386,7 +392,7 @@ export const BracketTree: React.FC<BracketTreeProps> = ({ bouts, categoryId, lan
           </svg>
           {/* Screen: the final stands out on a light gold plate */}
           {!print && opts.withFinalExtras && finalSlot?.bout && (
-            <div style={{ position: 'absolute', left: x(lastC) - 8, top: top(lastC, 1) - 6, width: cardW + 16, height: CARD_H + 14, background: '#fff4dc', border: `1.5px solid ${GOLD}`, boxSizing: 'border-box' }} />
+            <div style={{ position: 'absolute', left: x(lastC) - 8, top: top(lastC, 1) - 6, width: cardW + 16, height: CARD_H + 14, background: '#fff4dc', border: `2.5px solid ${GOLD}`, boxSizing: 'border-box' }} />
           )}
           {/* Every slot of the round is drawn: a slot without a bout (bye) keeps its empty pale frames */}
           {cols.flatMap((col, r) => col.slots.map((s) => card(s.bout, s.aka, s.ao, { left: x(r), top: top(r, s.local) }, `${opts.key}-${r}-${s.pos}`)))}
