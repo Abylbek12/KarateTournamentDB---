@@ -1,5 +1,7 @@
 import { Participant, TournamentCategory, Tatami, Bout, RoundStage } from '../types/schema';
 import { findCountry } from './countries';
+import type { DrawRules, SeparationLevel } from './drawRules';
+export type { SeparationLevel } from './drawRules';
 
 export interface ProtectionCheckResult {
   hasR1Conflict: boolean;
@@ -99,7 +101,6 @@ export function getAutoAssignedTatami(category: TournamentCategory, tatamis: Tat
 // A level where all athletes are equal (e.g. everyone is from Kyrgyzstan) is ignored.
 // ============================================================================
 
-export type SeparationLevel = 'club' | 'city' | 'region' | 'country';
 export type DrawScope = 'local' | 'national' | 'international';
 
 /** How much a conflict on each level costs (club is by far the most important). */
@@ -137,12 +138,12 @@ export function separationKey(p: Participant, level: SeparationLevel): string {
 }
 
 /** Levels that actually distinguish athletes in this category, plus the detected scope. */
-export function detectSeparation(athletes: Participant[]): { levels: SeparationLevel[]; scope: DrawScope } {
+export function detectSeparation(athletes: Participant[], allowed?: SeparationLevel[]): { levels: SeparationLevel[]; scope: DrawScope } {
   const varies = (level: SeparationLevel) => {
     const values = new Set(athletes.map((a) => separationKey(a, level)).filter(Boolean));
     return values.size >= 2;
   };
-  const levels = (['club', 'city', 'region', 'country'] as SeparationLevel[]).filter(varies);
+  const levels = (['club', 'city', 'region', 'country'] as SeparationLevel[]).filter((l) => (!allowed || allowed.includes(l)) && varies(l));
   const scope: DrawScope = levels.includes('country') ? 'international' : levels.includes('city') || levels.includes('region') ? 'national' : 'local';
   return { levels, scope };
 }
@@ -236,6 +237,14 @@ function dealByClub(athletes: Participant[]): Participant[] {
   return dealt;
 }
 
+/** Seeded places by bracket size: 2 up to 8 athletes, 4 up to 16, 8 above (seed 1 and 2 meet only in the final). */
+export const seedCountFor = (count: number) => (count < 4 ? 0 : count <= 8 ? 2 : count <= 16 ? 4 : 8);
+
+/** Highest belts first; equal belts in random order. */
+function byRank(athletes: Participant[]): Participant[] {
+  return shuffle(athletes).sort((x, y) => (BELT_WEIGHT[y.beltRank] || 0) - (BELT_WEIGHT[x.beltRank] || 0));
+}
+
 export const bracketSizeFor = (count: number) => {
   let size = 2;
   while (size < count) size *= 2;
@@ -248,13 +257,18 @@ export const bracketSizeFor = (count: number) => {
  */
 export function seedWkfBracketWithProtection(
   athletes: Participant[],
-  preferredBracketSize?: number
+  preferredBracketSize?: number,
+  rules?: Pick<DrawRules, 'separate' | 'seeding'>
 ): { slots: (Participant | null)[]; report: Omit<WkfSeedingReport, 'assignedTatami' | 'autoTatamiReason'> } {
   const count = athletes.length;
   const bracketSize = Math.max(preferredBracketSize || 0, bracketSizeFor(count));
   const totalRounds = Math.log2(bracketSize);
-  const { levels, scope } = detectSeparation(athletes);
+  const { levels, scope } = detectSeparation(athletes, rules?.separate);
   const seedToSlot = seedSlotOrder(bracketSize);
+  // Seeding by rank: the top belts take seed places 1..K (apart from each other, byes next to them) and stay there
+  const seeds = rules?.seeding === 'rank' ? byRank(athletes).slice(0, seedCountFor(count)) : [];
+  const seedIds = new Set(seeds.map((a) => a.id));
+  const unseeded = athletes.filter((a) => !seedIds.has(a.id));
 
   let bestSlots: (Participant | null)[] = new Array(bracketSize).fill(null);
   let bestCost = Infinity;
@@ -263,8 +277,8 @@ export function seedWkfBracketWithProtection(
   for (let attempt = 0; attempt < attempts; attempt++) {
     // 1. Greedy start: deal clubs apart along the seeding order
     const slots: (Participant | null)[] = new Array(bracketSize).fill(null);
-    dealByClub(athletes).forEach((a, seed) => (slots[seedToSlot[seed]] = a));
-    const occupied = slots.map((a, i) => (a ? i : -1)).filter((i) => i >= 0);
+    [...seeds, ...dealByClub(unseeded)].forEach((a, seed) => (slots[seedToSlot[seed]] = a));
+    const occupied = slots.map((a, i) => (a && !seedIds.has(a.id) ? i : -1)).filter((i) => i >= 0);
 
     // 2. Improve with pairwise swaps until no swap helps (byes stay in place)
     let cost = totalCost(slots, levels, totalRounds);
@@ -365,7 +379,7 @@ export function generateProtectedWkfCategoryBouts(
   category: TournamentCategory,
   athletes: Participant[],
   tatamis: Tatami[],
-  options?: { startTime?: string; boutIntervalMinutes?: number; durationSeconds?: number; categoryTitle?: string }
+  options?: { startTime?: string; boutIntervalMinutes?: number; durationSeconds?: number; categoryTitle?: string; rules?: Pick<DrawRules, 'separate' | 'seeding'> }
 ): { bouts: Bout[]; report: WkfSeedingReport } {
   const { tatami: autoTatami, reason: autoTatamiReason } = getAutoAssignedTatami(category, tatamis);
   const startTime = options?.startTime || '12:00';
@@ -376,7 +390,7 @@ export function generateProtectedWkfCategoryBouts(
     return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
   };
 
-  const { slots, report: rawReport } = seedWkfBracketWithProtection(athletes);
+  const { slots, report: rawReport } = seedWkfBracketWithProtection(athletes, undefined, options?.rules);
   const bracketSize = rawReport.bracketSize;
   const categoryTitle = options?.categoryTitle || `${category.ageCategoryName || 'Взрослые 18+'} · ${category.gender === 'male' ? 'Мужчины' : 'Женщины'} · ${
     category.discipline === 'kata' ? 'Ката' : category.weightCategoryName || 'Кумитэ'

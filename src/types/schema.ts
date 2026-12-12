@@ -182,6 +182,8 @@ export interface Tournament {
   chiefSecretaryName?: string;
   /** Account that created the tournament; an organizer may change only their own (set by the server). */
   ownerId?: string;
+  /** Draw rules: separation levels, seeding, suggested 3rd places (src/utils/drawRules.ts). Neutral when absent. */
+  drawRules?: import('../utils/drawRules').DrawRules;
 }
 
 export interface Club {

@@ -91,6 +91,8 @@ import { EntryForm, QuickCategories } from './components/EntryForm';
 import { WorkflowHeader, WorkflowFooter, EventBasicsForm } from './components/TournamentWorkflow';
 import { workflowStatus } from './utils/workflow';
 import { EventSetupPanel } from './components/EventSetupPanel';
+import { drawRulesOf } from './utils/drawRules';
+import { localizeCategoryName } from './utils/names';
 import { activeEntries, categoryName } from './utils/eventCategories';
 import { getDeviceKey, setDeviceKey } from './utils/liveStream';
 import { startServerClock } from './utils/serverClock';
@@ -971,11 +973,13 @@ function AppContent() {
     const { bouts: catBouts } = generateProtectedWkfCategoryBouts(generatorCategory, entries, [tatami], {
       durationSeconds: def.durationSeconds,
       categoryTitle: categoryName(def),
-      startTime
+      startTime,
+      // Federation-neutral by default; the organizer may choose other rules (stage 4 «Правила жеребьёвки»)
+      rules: drawRulesOf(tournaments.find((t) => t.id === def.tournamentId))
     });
     setBouts((prev) => [...prev.filter((b) => b.categoryId !== def.id), ...catBouts]);
     setParticipants((prev) => prev.map((pp) => (entries.some((e) => e.id === pp.id) ? { ...pp, status: 'draw_seeded' } : pp)));
-    setGlobalSystemToast(`Жеребьёвка проведена: ${categoryName(def)} — ${catBouts.length} боёв на татами ${tatami.number}`);
+    setGlobalSystemToast(`${tr('Жеребьёвка проведена', 'Чүчүкулак өткөрүлдү', 'Draw done')}: ${localizeCategoryName(categoryName(def), language as 'ru' | 'ky' | 'en')} — ${catBouts.length} ${tr('боёв на татами', 'беттеш, татами', 'bouts on tatami')} ${tatami.number}`);
     setTimeout(() => setGlobalSystemToast(null), 5000);
   };
 
@@ -1722,6 +1726,8 @@ function AppContent() {
                 tatamiNumbers={tatamiNumbers}
                 onDraw={handleDrawCategory}
                 onWithdraw={handleWithdrawEntry}
+                onUpdateBouts={(update) => setBouts(update)}
+                onUpdateTournament={ownsEvent(selectedEvent as { ownerId?: string }) ? handleUpdateTournament : undefined}
               />
               <div className="flex flex-wrap gap-2">
                 <a href={`/?print=schedule&e=${encodeURIComponent(selectedEvent.id)}&lang=${language}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-[var(--app-border)] text-sm text-[var(--app-text-primary)] hover:bg-[var(--app-surface-subtle)]">
@@ -2001,6 +2007,7 @@ function AppContent() {
               tatamiNumbers={tatamiNumbers}
               onDraw={handleDrawCategory}
               onWithdraw={handleWithdrawEntry}
+              onUpdateBouts={(update) => setBouts(update)}
               onUpdateTournament={ownsEvent(selectedEvent as { ownerId?: string }) ? handleUpdateTournament : undefined}
             />
           )}

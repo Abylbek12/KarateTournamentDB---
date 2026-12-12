@@ -80,7 +80,8 @@ import { DEMO_EVENTS } from './src/data/eventsData';
 import { sanitizeLiveStreams } from './src/utils/youtube';
 import { cleanTitleTranslation } from './src/utils/eventI18n';
 import { askGemini, hasGeminiKey } from './server/geminiSensei';
-import { ownedEventIds, mergeOrganizerList } from './server/ownership';
+import { ownedEventIds, mergeOrganizerList, mergeOrganizerBouts } from './server/ownership';
+import { sanitizeDrawRules } from './src/utils/drawRules';
 import { sanitizePricing, quoteEntries, countPaidBefore, athleteKey, bishkekDate } from './src/utils/pricing';
 import {
   sanitizeAthlete,
@@ -293,6 +294,8 @@ app.post('/api/events', (req: Request, res: Response) => {
     clubCount: newEvent.clubCount || 0,
     liveStreams: sanitizeLiveStreams(newEvent.liveStreams),
     pricing: sanitizePricing(newEvent.pricing),
+    // Draw rules (federation-neutral by default): only valid values
+    drawRules: sanitizeDrawRules(newEvent.drawRules),
     // Optional names in Kyrgyz / English: short plain text only
     titleKy: cleanTitleTranslation(newEvent.titleKy),
     titleEn: cleanTitleTranslation(newEvent.titleEn)
@@ -343,6 +346,7 @@ app.put('/api/events/:id', (req: Request, res: Response) => {
     liveStreams: sanitizeLiveStreams(updateData.liveStreams !== undefined ? updateData.liveStreams : existing.liveStreams),
     // Price periods and next-category discount: only valid values are kept
     pricing: sanitizePricing(updateData.pricing !== undefined ? updateData.pricing : existing.pricing),
+    drawRules: sanitizeDrawRules(updateData.drawRules !== undefined ? updateData.drawRules : existing.drawRules),
     titleKy: cleanTitleTranslation(updateData.titleKy !== undefined ? updateData.titleKy : existing.titleKy),
     titleEn: cleanTitleTranslation(updateData.titleEn !== undefined ? updateData.titleEn : existing.titleEn)
   };
@@ -1431,7 +1435,8 @@ app.get('/api/stream', (req: Request, res: Response) => {
   });
 });
 
-const BOUT_WRITERS = new Set(['admin', 'chief_referee', 'tatami_referee', 'scorekeeper']);
+// organizer: only bouts of their own tournaments (mergeOrganizerBouts below)
+const BOUT_WRITERS = new Set(['admin', 'organizer', 'chief_referee', 'tatami_referee', 'scorekeeper']);
 
 function deviceKeyFor(req: Request) {
   const key = String(req.headers['x-device-key'] || '');
@@ -1465,15 +1470,25 @@ app.put('/api/bouts', (req: Request, res: Response) => {
 
   const current: any[] = Array.isArray(db.state.bouts?.value) ? (db.state.bouts!.value as any[]) : [];
   let next: any[];
-  if (replaceAll) {
+  if (official && user!.role === 'organizer') {
+    // Organizer: draw and manual changes only in their own tournaments; everything else stays as on the server
+    const merged = mergeOrganizerBouts(current, bouts, ownedEventIds(eventsList(), user!.id), !!replaceAll);
+    if (merged.ignored && merged.ignored === bouts.length && bouts.length) {
+      res.status(403).json({ error: 'Организатор может менять бои только своих турниров.' });
+      return;
+    }
+    next = merged.value;
+  } else if (replaceAll) {
     next = bouts;
   } else {
     if (device) {
       // The device must be touching a bout of its own tatami; other changed bouts must be
-      // in the same categories (winner moved to the next round, repechage).
+      // in the same categories (winner moved to the next round, repechage). Only officials move bouts between tatamis.
       const own = bouts.filter((b: any) => Number(b.tatamiNumber) === device.tatamiNumber);
       const cats = new Set(own.map((b: any) => b.categoryId));
-      if (own.length === 0 || bouts.some((b: any) => !cats.has(b.categoryId))) {
+      const storedTatami = new Map(current.map((b) => [b?.id, Number(b?.tatamiNumber)]));
+      const movesTatami = bouts.some((b: any) => storedTatami.has(b.id) && storedTatami.get(b.id) !== Number(b.tatamiNumber));
+      if (own.length === 0 || movesTatami || bouts.some((b: any) => !cats.has(b.categoryId))) {
         res.status(403).json({ error: `Этот пульт управляет только татами №${device.tatamiNumber}.` });
         return;
       }

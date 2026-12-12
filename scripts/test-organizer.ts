@@ -1,5 +1,5 @@
 // Checks of the organizer rules: an organizer changes only the tournaments they created. Run: npm test
-import { mergeOrganizerList, ownedEventIds } from '../server/ownership';
+import { mergeOrganizerList, mergeOrganizerBouts, ownedEventIds } from '../server/ownership';
 import { canAccess } from '../src/utils/access';
 
 let failures = 0;
@@ -42,6 +42,22 @@ check('merge: ignored records counted', ignored === 2, String(ignored));
 check('access: organizer opens «Управление турниром»', canAccess('manage', 'organizer'));
 check('access: organizer opens weigh-in and the tatami console', canAccess('participants', 'organizer') && canAccess('scoreboard', 'organizer'));
 check('access: organizer has no offline server / screens', !canAccess('lan', 'organizer') && !canAccess('screens', 'organizer'));
+
+// Bouts (PUT /api/bouts): manual draw changes only in own tournaments
+{
+  const stored = [
+    { id: 'b1', tournamentId: 'own-1', tatamiNumber: 1 },
+    { id: 'b2', tournamentId: 'other', tatamiNumber: 1 }
+  ];
+  const up = mergeOrganizerBouts(stored, [{ id: 'b1', tournamentId: 'own-1', tatamiNumber: 3 }, { id: 'b2', tournamentId: 'other', tatamiNumber: 3 }], owned, false);
+  const m = Object.fromEntries(up.value.map((b: any) => [b.id, b]));
+  check('bouts: own bout moved to another tatami', m.b1.tatamiNumber === 3);
+  check('bouts: another tournament\'s bout is not changed', m.b2.tatamiNumber === 1 && up.ignored === 1);
+  const steal = mergeOrganizerBouts(stored, [{ id: 'b2', tournamentId: 'own-1', tatamiNumber: 5 }], owned, false);
+  check('bouts: a foreign bout cannot be taken over by changing its tournament', steal.value.find((b: any) => b.id === 'b2').tournamentId === 'other' && steal.ignored === 1);
+  const redraw = mergeOrganizerBouts(stored, [{ id: 'n1', tournamentId: 'own-1' }], owned, true);
+  check('bouts: a redraw replaces own bouts and keeps other tournaments', redraw.value.some((b: any) => b.id === 'b2') && redraw.value.some((b: any) => b.id === 'n1') && !redraw.value.some((b: any) => b.id === 'b1'));
+}
 
 console.log(failures ? `\n${failures} organizer check(s) FAILED` : '\nAll organizer checks passed');
 process.exit(failures ? 1 : 0);
