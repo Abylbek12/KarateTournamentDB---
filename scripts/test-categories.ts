@@ -1,6 +1,7 @@
 // Automated checks for categories and eligibility. Run: npm test
 import { ageOn, categoryFits, categoryName, buildWkfSet, weighInFits, findCategoryForWeight, beltName } from '../src/utils/eventCategories';
 import { formatBirthInput, parseBirthText, isoToBirthText } from '../src/utils/dateInput';
+import { regionOfCity, looseText } from '../src/utils/kgRegions';
 import type { EventCategory } from '../src/types/schema';
 
 let failures = 0;
@@ -50,6 +51,25 @@ check('date input: future date rejected', parseBirthText('18.11.2026', today) ==
 check('date input: today accepted', parseBirthText('17.11.2026', today) === '2026-11-17');
 check('date input: incomplete date gives nothing', parseBirthText('20.01.19', today) === '');
 check('date input: ISO → text', isoToBirthText('1991-01-20') === '20.01.1991');
+
+// Пояса из названия категории (загруженные из Uventex категории без minBelt)
+{
+  const kata = (name: string) => ({ id: 'k', tournamentId: 't', discipline: 'kata', gender: 'female', ageMin: 8, ageMax: 9, weightMin: null, weightMax: null, fee: 0, durationSeconds: 0, name } as any);
+  const girl = (beltRank: string) => ({ birthDate: '2017-03-15', gender: 'female' as any, beltRank: beltRank as any });
+  check('belt in name: white belt is not in «6 КЮ и выше»', !categoryFits(kata('КАТА Ж 6 КЮ и выше 8-9 лет'), girl('white_10kyu'), '2026-12-20').ok);
+  check('belt in name: green 6 kyu fits «6 КЮ и выше»', categoryFits(kata('КАТА Ж 6 КЮ и выше 8-9 лет'), girl('green_6kyu'), '2026-12-20').ok);
+  check('belt in name: white belt fits the beginners «9-7 КЮ»', categoryFits(kata('КАТА Ж 9-7 КЮ 8-9 лет'), girl('white_10kyu'), '2026-12-20').ok);
+  check('belt in name: green 6 kyu is not in «9-7 КЮ»', !categoryFits(kata('КАТА Ж 9-7 КЮ 8-9 лет'), girl('green_6kyu'), '2026-12-20').ok);
+  check('belt in name: «1 ДАН и выше» needs a black belt', !categoryFits(kata('КАТА 1 ДАН и выше'), girl('brown_1kyu'), '2026-12-20').ok && categoryFits(kata('КАТА 1 ДАН и выше'), girl('black_2dan'), '2026-12-20').ok);
+  check('belt in name: age «8-9 лет» is not read as a belt', categoryFits(kata('КАТА Ж 8-9 лет'), girl('black_1dan'), '2026-12-20').ok);
+}
+
+// Город → область для фильтра на главной
+check('region: «Kara balta» is Chuy', regionOfCity('Kara balta') === 'Чуй' && regionOfCity('Кара-Балта') === 'Чуй');
+check('region: «г. Токмок» is Chuy, Каракол is Issyk-Kul', regionOfCity('г. Токмок') === 'Чуй' && regionOfCity('Каракол') === 'Иссык-Куль');
+check('region: Кочкор is Naryn, Кочкор-Ата is Jalal-Abad', regionOfCity('Кочкор') === 'Нарын' && regionOfCity('Кочкор-Ата') === 'Джалал-Абад');
+check('region: Алматы is not in Kyrgyzstan', regionOfCity('Алматы') === null);
+check('search: «Кара-Балта» finds «Kara balta»', looseText('Kara balta').includes(looseText('Кара-Балта')));
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll category checks passed');
 process.exit(failures ? 1 : 0);

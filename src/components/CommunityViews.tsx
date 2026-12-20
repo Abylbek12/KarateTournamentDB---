@@ -8,6 +8,7 @@ import { useApp } from '../context/AppContext';
 import { belongsToEvent } from '../data/sampleTournamentData';
 import { streamTatamis } from '../utils/youtube';
 import { eventTitle, placeName } from '../utils/eventI18n';
+import { localToday } from '../utils/currentTournament';
 import { LiveVideo, type VideoChoice } from './PublicEventViews';
 
 /**
@@ -267,7 +268,7 @@ const LiveNowCard: React.FC<{ ev: Tournament; live: Bout[]; tatamis: number[]; v
 export const LiveNowPanel: React.FC<CommunityProps & { onOpen: (t: Tournament) => void; loading?: boolean }> = ({ tournaments, bouts, onOpen, loading = false }) => {
   const { language } = useApp();
   const lang = (language || 'ru') as Lang;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const rows = tournaments
     .map((ev) => {
       const evBouts = bouts.filter((b) => belongsToEvent(b.tournamentId, ev.id));
@@ -278,7 +279,7 @@ export const LiveNowPanel: React.FC<CommunityProps & { onOpen: (t: Tournament) =
       const videoTatamis = streamTatamis(ev.liveStreams);
       return { ev, live, tatamis, videoTatamis, ongoing, hasBouts: evBouts.length > 0 };
     })
-    .filter((r) => r.videoTatamis.length > 0 || r.live.length > 0 || (r.ongoing && r.hasBouts))
+    .filter((r) => r.live.length > 0 || (r.ongoing && (r.videoTatamis.length > 0 || r.hasBouts)))
     .sort((a, b) => b.videoTatamis.length - a.videoTatamis.length);
   return (
     <div className="theme-keep space-y-5 pb-8">

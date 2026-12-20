@@ -8,6 +8,7 @@ import { TournamentListSkeleton } from './Skeletons';
 import { hashForTab, isPlainClick } from '../utils/routes';
 import { trLang, localizeEventItem } from '../utils/globalDomTranslator';
 import { isTournamentArchived } from './TournamentEventsManager';
+import { isKyrgyzCity, looseText, regionOfCity } from '../utils/kgRegions';
 
 interface TournamentShowcaseProps {
   tournaments: Tournament[];
@@ -123,11 +124,19 @@ export const TournamentShowcase: React.FC<TournamentShowcaseProps> = ({
 
   const matches = (item: EventItem) => {
     const q = query.toLowerCase().trim();
-    if (q && !`${item.title} ${item.locationLabel} ${item.city} ${item.organization || ''}`.toLowerCase().includes(q)) return false;
+    if (q) {
+      const hay = `${item.title} ${item.locationLabel} ${item.city} ${item.organization || ''}`;
+      // «Кара-Балта» находит и «Kara balta»: сравниваем ещё и без дефисов, пробелов и в латинице
+      if (!hay.toLowerCase().includes(q) && !(looseText(q) && looseText(hay).includes(looseText(q)))) return false;
+    }
     if (region !== 'all') {
-      const isKG = /кыргыз|kyrgyz/i.test(item.country || '');
+      const country = (item.country || '').trim();
+      const isKG = /кыргыз|kyrgyz|^kg$|^kgz$/i.test(country) || (!country && isKyrgyzCity(item.city));
       if (region === 'abroad') return !isKG;
-      return isKG && `${item.locationLabel} ${item.city}`.toLowerCase().includes(region.toLowerCase());
+      if (!isKG) return false;
+      // Область по городу: Кара-Балта и Токмок — это Чуй, Каракол — Иссык-Куль
+      const byCity = regionOfCity(item.city);
+      return byCity ? byCity === region : `${item.locationLabel} ${item.city}`.toLowerCase().includes(region.toLowerCase());
     }
     return true;
   };
@@ -271,6 +280,7 @@ export const TournamentShowcase: React.FC<TournamentShowcaseProps> = ({
           <button
             key={r.value}
             onClick={() => setRegion(r.value)}
+            aria-pressed={region === r.value}
             className={`px-3 h-8 sm:px-3.5 sm:h-9 rounded-full text-[13px] sm:text-sm whitespace-nowrap border shrink-0 transition-colors cursor-pointer ${
               region === r.value
                 ? 'bg-[var(--app-text-primary)] border-[var(--app-text-primary)] text-[var(--app-surface)] font-semibold'

@@ -1943,7 +1943,15 @@ function AppContent() {
           {activeTab === 'admin' && (effectiveRole === 'admin' || isOrganizer) && (
             <div className="max-w-4xl mx-auto w-full space-y-5">
             <TournamentEventsManager
-              tournaments={isOrganizer ? tournaments.filter((t) => ownsEvent(t as { ownerId?: string })) : tournaments}
+              tournaments={(isOrganizer ? tournaments.filter((t) => ownsEvent(t as { ownerId?: string })) : tournaments).map((t) => {
+                // Число спортсменов считаем по заявкам (сохранённое поле не обновлялось и показывало 0)
+                const people = new Set(
+                  participants
+                    .filter((p) => belongsToEvent(p.tournamentId, t.id) && p.status !== 'withdrawn')
+                    .map((p) => `${p.lastName} ${p.firstName}`.trim().toLowerCase())
+                );
+                return people.size > 0 ? { ...t, athleteCount: people.size } : t;
+              })}
               currentUserRole={currentUserRole}
               onRoleChange={requestRoleChange}
               selectedTournament={selectedTournament}

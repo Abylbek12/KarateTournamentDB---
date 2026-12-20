@@ -135,7 +135,45 @@ export function categoryFits(
   }
   // «Другое» нельзя сравнить по порядку поясов: такую заявку проверяет организатор вручную
   if (c.minBelt && a.beltRank && a.beltRank !== 'other' && BELT_ORDER.indexOf(a.beltRank) <BELT_ORDER.indexOf(c.minBelt)) reasons.push(`пояс ниже ${BELT_LABELS[c.minBelt].toLowerCase()}`);
+  // Пояса, записанные в названии категории («9-7 КЮ», «6 КЮ и выше», «1 ДАН и выше») — у загруженных категорий minBelt нет
+  const range = beltRangeFromName(c.name);
+  const s = a.beltRank ? beltStrength(a.beltRank) : null;
+  if (range && s != null) {
+    if (range.min != null && s < range.min) reasons.push(`пояс ниже, чем нужно (${range.label})`);
+    else if (range.max != null && s > range.max) reasons.push(`пояс выше, чем нужно (${range.label})`);
+  }
   return { ok: reasons.length === 0, reasons };
+}
+
+/** Сила пояса: 10 кю = 0 … 1 кю = 9, 1 дан = 10, 2 дан = 11, 3 дан и выше = 12. «Другое» = null. */
+export function beltStrength(b: BeltRank): number | null {
+  const kyu = b.match(/(\d+)kyu$|^kyu_(\d+)$/);
+  if (kyu) return 10 - Number(kyu[1] || kyu[2]);
+  const dan = b.match(/(\d)dan/);
+  if (dan) return 9 + Number(dan[1]);
+  return null;
+}
+
+/**
+ * Пояса из названия категории. «9-7 КЮ» — группа начинающих: верх 7 кю, а слабее 9 кю тоже можно
+ * (белый пояс выступает с начинающими). «6 КЮ и выше» — не слабее 6 кю. «1 ДАН и выше» — не слабее 1 дана.
+ */
+export function beltRangeFromName(name?: string): { min?: number; max?: number; label: string } | null {
+  if (!name) return null;
+  const n = name.toLowerCase().replace(/ё/g, 'е');
+  const strength = (num: string, unit: string) => (/дан|dan/.test(unit) ? 9 + Number(num) : 10 - Number(num));
+  const up = n.match(/(\d{1,2})\s*(кю|kyu|дан|dan)\s*(и\s*выше|\+|and\s*above|жана\s*жогору)/);
+  if (up) return { min: strength(up[1], up[2]), label: `${up[1]} ${up[2]} и выше` };
+  const range = n.match(/(\d{1,2})\s*[-–]\s*(\d{1,2})\s*(кю|kyu)/);
+  if (range) {
+    const a = strength(range[1], range[3]);
+    const b = strength(range[2], range[3]);
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    // Нижняя граница 9 кю и слабее = группа начинающих: белый пояс туда тоже можно
+    return { min: lo <= 1 ? undefined : lo, max: hi, label: `${range[1]}-${range[2]} ${range[3]}` };
+  }
+  return null;
 }
 
 /** Weigh-in check: the actual weight must still fit the category. */
