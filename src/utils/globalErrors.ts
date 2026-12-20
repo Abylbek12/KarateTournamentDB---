@@ -89,6 +89,19 @@ function isOwnApi(input: RequestInfo | URL): boolean {
   }
 }
 
+/** Событие «сервер ответил 401»: вход закончился (истёк или вышли в другом браузере). */
+export const SESSION_ENDED_EVENT = 'tatami:session-ended';
+
+/** Вход, регистрация и проверка входа сами отвечают 401 на неверный пароль — это не «вход закончился». */
+function isAuthPath(input: RequestInfo | URL): boolean {
+  try {
+    const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    return new URL(raw, window.location.href).pathname.startsWith('/api/auth/');
+  } catch {
+    return false;
+  }
+}
+
 function isQuietPath(input: RequestInfo | URL): boolean {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   return /\/api\/(chat|health)\b/.test(raw);
@@ -133,6 +146,8 @@ export function installGlobalErrorHandlers() {
         // The assistant explains its own failures in its window
         if (res.status >= 500 && !isQuietPath(input)) reportNotice('server', `${res.status} ${res.statusText}`);
         else connectionRestored();
+        // Вход на сервере закончился, а вкладка ещё показывает аккаунт: App.tsx перепроверит вход
+        if (res.status === 401 && !isAuthPath(input)) window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
       }
       return res;
     } catch (err) {

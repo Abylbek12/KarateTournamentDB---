@@ -111,7 +111,7 @@ import { AUTH_CACHE_KEY, readCachedUser, writeCachedUser } from './utils/authCac
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ScreenSkeleton, EventPageSkeleton, EventHeaderSkeleton, TableSkeleton } from './components/Skeletons';
 import { animate } from 'motion/mini';
-import { fetchJson } from './utils/globalErrors';
+import { fetchJson, SESSION_ENDED_EVENT } from './utils/globalErrors';
 
 // Heavy screens are loaded on demand so the first page opens faster.
 const ParticipantsManager = React.lazy(() => import('./components/ParticipantsManager').then((m) => ({ default: m.ParticipantsManager })));
@@ -271,26 +271,47 @@ function AppContent() {
   }, []);
   React.useEffect(() => loadTournaments(), [loadTournaments]);
 
+  // Текущий язык для уведомлений из долгоживущих обработчиков
+  const languageRef = React.useRef(language);
+  languageRef.current = language;
   // Verify and fetch authenticated session on mount
   React.useEffect(() => {
-    fetch('/api/auth/me')
-      .then((r) => {
-        if (!r.ok) throw new Error(String(r.status));
-        return r.json();
-      })
-      .then((data) => {
-        if (data.authenticated && data.user) {
-          setCurrentUser(data.user);
-          // The role from the server wins (it may have been changed by the admin)
-          if (data.user.role) setCurrentUserRole(data.user.role);
-        } else {
-          // The session ended (signed out elsewhere, expired): forget the remembered profile
-          setCurrentUser(null);
-          setCurrentUserRole('club_coach');
-        }
-      })
-      // No answer (no internet, server error): keep the remembered profile, the server still checks every action
-      .catch(() => {});
+    let lastCheck = 0;
+    const verifySession = (notify: boolean) => {
+      lastCheck = Date.now();
+      fetch('/api/auth/me')
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
+        .then((data) => {
+          if (data.authenticated && data.user) {
+            setCurrentUser(data.user);
+            // The role from the server wins (it may have been changed by the admin)
+            if (data.user.role) setCurrentUserRole(data.user.role);
+          } else {
+            // The session ended (signed out elsewhere, expired): forget the remembered profile
+            const wasSignedIn = !!readCachedUser();
+            setCurrentUser(null);
+            setCurrentUserRole('club_coach');
+            if (notify && wasSignedIn) {
+              setGlobalSystemToast(trLang(languageRef.current, 'Время входа закончилось. Войдите снова.', 'Кирүү убактысы бүттү. Кайра кириңиз.', 'Your sign-in has expired. Please sign in again.'));
+              setTimeout(() => setGlobalSystemToast(null), 6000);
+            }
+          }
+        })
+        // No answer (no internet, server error): keep the remembered profile, the server still checks every action
+        .catch(() => {});
+    };
+    verifySession(false);
+    // Вкладка была долго открыта: при возвращении в неё и при ответе 401 проверяем вход заново,
+    // иначе в шапке остаётся «Администратор», а сервер уже просит войти
+    const onSessionEnded = () => verifySession(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck > 60_000) verifySession(true);
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+    document.addEventListener('visibilitychange', onVisible);
     // Sign-in / sign-out in another tab of this browser
     const onStorage = (e: StorageEvent) => {
       if (e.key !== AUTH_CACHE_KEY) return;
@@ -299,7 +320,11 @@ function AppContent() {
       setCurrentUserRole(u?.role || 'club_coach');
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [setCurrentUser]);
 
   const handleLogout = async () => {
