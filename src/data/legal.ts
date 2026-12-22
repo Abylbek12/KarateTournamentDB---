@@ -14,7 +14,7 @@ export const OPERATOR = {
   city: 'Кыргызская Республика'
 };
 
-export const LEGAL_VERSION = '25.11.2026';
+export const LEGAL_VERSION = '22.12.2026';
 
 export const LEGAL_TITLES: Record<LegalDocId, T3> = {
   privacy: ['Политика обработки персональных данных', 'Жеке маалыматтарды иштетүү саясаты', 'Personal data policy'],
@@ -119,6 +119,11 @@ export function legalSections(doc: LegalDocId): LegalSection[] {
             'Сайт и база данных работают на серверах Vercel и Neon в Европейском союзе (Германия) — то есть данные передаются за пределы Кыргызстана. Доступ к ним защищён паролем и шифрованием (HTTPS).',
             'Сайт жана маалымат базасы Евробиримдиктеги (Германия) Vercel жана Neon серверлеринде иштейт — башкача айтканда, маалыматтар Кыргызстандан тышкары берилет. Аларга кирүү сырсөз жана шифрлөө (HTTPS) менен корголгон.',
             'The site and database run on Vercel and Neon servers in the European Union (Germany), i.e. data is transferred outside Kyrgyzstan. Access is protected by password and encryption (HTTPS).'
+          ],
+          [
+            'Вход через Google — по желанию. Тогда Google сообщает сайту ваше имя и e-mail, а сам узнаёт, что вы вошли на этот сайт. Пароль от Google сайт не видит.',
+            'Google аркылуу кирүү — каалоо боюнча. Анда Google сайтка атыңызды жана e-mail дарегиңизди билдирет, ал эми бул сайтка киргениңизди өзү билет. Google сырсөзүңүздү сайт көрбөйт.',
+            'Signing in with Google is optional. Google then tells the site your name and e-mail and learns that you signed in here. The site never sees your Google password.'
           ],
           [
             'Видео трансляций показываются через YouTube (Google). Если вы пишете ассистенту «Сенсей», текст вопроса отправляется сервису ИИ (Anthropic или Google) только для ответа — не вводите туда личные данные детей.',

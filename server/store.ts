@@ -16,11 +16,11 @@ import { attachDatabasePool } from '@vercel/functions';
 export interface StoredUserAccount {
   id: string;
   email: string;
-  passwordHash: string; // scrypt$<salt>$<hash>
+  passwordHash: string; // scrypt$<salt>$<hash>; empty = signs in with Google only
   fullName: string;
   phone?: string;
   role: string;
-  provider: 'credentials' | 'google' | 'facebook';
+  provider: 'credentials' | 'google';
   avatarUrl?: string;
   clubName?: string;
   licenseCode?: string;
@@ -35,6 +35,8 @@ export interface StoredUserAccount {
 interface SessionRecord {
   userId: string;
   expiresAt: number;
+  /** Google sign-up waiting for consent (no account yet, userId is empty) */
+  google?: { email: string; name: string };
 }
 
 interface ImageMeta {
@@ -287,7 +289,7 @@ export function ensureAdminAccount(isProduction: boolean) {
 const SESSION_COOKIE = 'kt_sid';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-function parseCookies(req: Request): Record<string, string> {
+export function parseCookies(req: Request): Record<string, string> {
   const out: Record<string, string> = {};
   const header = req.headers.cookie;
   if (!header) return out;
@@ -301,7 +303,7 @@ function parseCookies(req: Request): Record<string, string> {
   return out;
 }
 
-function isSecureRequest(req: Request) {
+export function isSecureRequest(req: Request) {
   return req.secure || req.get('x-forwarded-proto') === 'https';
 }
 
@@ -316,6 +318,34 @@ export function createSession(req: Request, res: Response, userId: string) {
     maxAge: SESSION_TTL_MS,
     path: '/'
   });
+}
+
+// Google confirmed a new e-mail, but the person has not accepted the terms yet: no account exists until they do.
+const PENDING_COOKIE = 'kt_gsid';
+const PENDING_TTL_MS = 30 * 60 * 1000;
+
+export function createPendingGoogle(req: Request, res: Response, google: { email: string; name: string }) {
+  const now = Date.now();
+  for (const [k, s] of Object.entries(db.sessions)) if (s.google && s.expiresAt < now) delete db.sessions[k];
+  const token = crypto.randomBytes(32).toString('base64url');
+  db.sessions[token] = { userId: '', expiresAt: now + PENDING_TTL_MS, google };
+  saveDb();
+  res.cookie(PENDING_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: isSecureRequest(req), maxAge: PENDING_TTL_MS, path: '/' });
+}
+
+export function getPendingGoogle(req: Request): { email: string; name: string } | null {
+  const s = db.sessions[parseCookies(req)[PENDING_COOKIE] || ''];
+  return s?.google && s.expiresAt > Date.now() ? s.google : null;
+}
+
+export function clearPendingGoogle(req: Request, res: Response) {
+  const token = parseCookies(req)[PENDING_COOKIE];
+  if (!token) return;
+  if (db.sessions[token]?.google) {
+    delete db.sessions[token];
+    saveDb();
+  }
+  res.clearCookie(PENDING_COOKIE, { path: '/' });
 }
 
 export function destroySession(req: Request, res: Response) {
@@ -467,7 +497,8 @@ export function databaseMiddleware(onLoaded?: () => void) {
       try {
         await ensureSchema();
         client = await getPool().connect();
-        const writes = req.method !== 'GET' && req.method !== 'HEAD';
+        // The Google callback is a GET that creates a session: it needs the write lock too
+        const writes = (req.method !== 'GET' && req.method !== 'HEAD') || req.path === '/auth/callback';
         if (writes) {
           await client.query('begin');
           await client.query('select pg_advisory_xact_lock(424242)');

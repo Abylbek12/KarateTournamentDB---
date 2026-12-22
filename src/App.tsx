@@ -859,6 +859,40 @@ function AppContent() {
   // Invitation links: ?join=athlete | ?join=coach (public) and ?invite=<secret> (staff, created by admin).
   const [inviteRole, setInviteRole] = useState<UserRole | null>(null);
   const [inviteToken, setInviteToken] = useState<string | null>(null);
+  // Back from Google: ?google=ok | new (finish the sign-up) | cancelled | expired | failed | unavailable
+  const [googleProfile, setGoogleProfile] = useState<{ email: string; name: string } | null>(null);
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('google');
+    if (!status) return;
+    params.delete('google');
+    const rest = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${rest ? '?' + rest : ''}${window.location.hash}`);
+    if (status === 'ok') {
+      setGlobalSystemToast(trLang(languageRef.current, 'Вы вошли через Google.', 'Сиз Google аркылуу кирдиңиз.', 'You are signed in with Google.'));
+      setTimeout(() => setGlobalSystemToast(null), 5000);
+      return;
+    }
+    const showError = (code: string) => {
+      setGoogleError(code);
+      setAuthModalMode('login');
+      setIsAuthModalOpen(true);
+    };
+    if (status !== 'new') {
+      showError(status);
+      return;
+    }
+    fetch('/api/auth/google/pending')
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.pending) return showError('expired');
+        setGoogleProfile(d.pending);
+        setAuthModalMode('register');
+        setIsAuthModalOpen(true);
+      })
+      .catch(() => showError('failed'));
+  }, []);
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const join = params.get('join');
@@ -2256,7 +2290,11 @@ function AppContent() {
       {/* Sign-in modal */}
       <AuthModal
         isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setGoogleProfile(null);
+          setGoogleError(null);
+        }}
         initialMode={authModalMode}
         currentUser={currentUser}
         onAuthenticated={(userProfile) => {
@@ -2271,6 +2309,8 @@ function AppContent() {
         lockedRole={inviteToken ? inviteRole : null}
         suggestedRole={inviteToken ? null : inviteRole}
         inviteToken={inviteToken}
+        googleProfile={googleProfile}
+        googleError={googleError}
       />
 
       {/* Official Privacy Policy & Data Protection Modal */}

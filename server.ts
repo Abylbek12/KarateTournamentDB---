@@ -16,6 +16,9 @@ import {
   publicUser,
   ensureAdminAccount,
   createSession,
+  createPendingGoogle,
+  getPendingGoogle,
+  clearPendingGoogle,
   destroySession,
   getSessionUser,
   isAdminRequest,
@@ -32,6 +35,7 @@ import {
   sessionTokenOf,
   type StoredUserAccount
 } from './server/store';
+import { isGoogleConfigured, startGoogleSignIn, verifyGoogleCallback, type GoogleResult } from './server/googleAuth';
 
 dotenv.config();
 
@@ -72,6 +76,9 @@ app.get('/api/state/:key', async (req: Request, res: Response, next) => {
   next();
 });
 
+app.get('/api/auth/google/start', rateLimiter(30, 60_000), startGoogleSignIn);
+app.get('/auth/callback', rateLimiter(30, 60_000), verifyGoogleCallback);
+
 // Database mode: load data for each request, save changes before answering.
 // The first administrator is created from ADMIN_EMAIL / ADMIN_PASSWORD.
 app.use(databaseMiddleware(() => ensureAdminAccount(true)));
@@ -111,6 +118,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
     realtime: REALTIME,
     database: USE_DATABASE ? 'postgres' : process.env.VERCEL ? 'missing' : 'file',
     // whether ADMIN_EMAIL / ADMIN_PASSWORD are set (values are never shown)
+    googleSignIn: isGoogleConfigured(),
     adminConfigured: !!(process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD)
   });
 });
@@ -387,7 +395,7 @@ app.get('/api/events/:id', (req: Request, res: Response) => {
 
 
 // ========================================================
-// REAL OAUTH 2.0 (GOOGLE & FACEBOOK) & AUTHENTICATION API
+// AUTHENTICATION API (GOOGLE + E-MAIL AND PASSWORD)
 // ========================================================
 
 // Roles a person may pick for themselves at sign-up. Referee/medical/admin roles
@@ -419,147 +427,41 @@ function seedDevDemoAccounts() {
   }
 }
 
-// Helper to determine clean origin and redirectUri
-function getRedirectUri(req: Request): string {
-  const host = req.get('host') || 'localhost:3000';
-  const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
-  return `${protocol}://${host}/auth/callback`;
-}
+// Second half of the Google sign-in (Google's answer is already checked by verifyGoogleCallback).
+app.get('/auth/callback', (req: Request, res: Response) => {
+  const { profile, error, invite, join } = res.locals.google as GoogleResult;
+  const back = (status: string) => {
+    const params = new URLSearchParams({ google: status });
+    if (status !== 'ok' && invite) params.set('invite', invite);
+    if (status !== 'ok' && join) params.set('join', join);
+    res.redirect(`/?${params}`);
+  };
+  if (!profile) return back(error || 'failed');
 
-// 1. Google OAuth Authorize URL Generator
-app.get('/api/auth/google/url', (req: Request, res: Response) => {
-  const redirectUri = getRedirectUri(req);
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId) {
-    res.status(501).json({ error: 'Вход через Google не настроен на этом сервере.' });
-    return;
+  const user = findAccountByEmail(profile.email);
+  if (!user) {
+    createPendingGoogle(req, res, profile);
+    return back('new');
   }
-
-  const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    response_type: 'code',
-    scope: 'openid email profile',
-    state: 'google',
-    prompt: 'select_account consent',
-    access_type: 'offline'
-  });
-
-  const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-  res.json({
-    url: authUrl,
-    redirectUri,
-    provider: 'Google',
-    hasRealCredentials: !!process.env.GOOGLE_CLIENT_ID
-  });
+  if (user.provider !== 'google') {
+    // E-mails are not verified at password sign-up, so somebody else may have registered this address earlier.
+    // Google has now proved who owns it: the old password and old sign-ins stop working.
+    // The administrator keeps the password (it is set by the site owner in ADMIN_PASSWORD).
+    user.provider = 'google';
+    if (user.role !== 'admin') {
+      user.passwordHash = '';
+      for (const [k, s] of Object.entries(db.sessions)) if (s.userId === user.id) delete db.sessions[k];
+    }
+  }
+  user.isVerified = true;
+  user.confirmedAt ||= new Date().toISOString();
+  createSession(req, res, user.id);
+  back('ok');
 });
 
-// 2. Facebook OAuth Authorize URL Generator
-app.get('/api/auth/facebook/url', (req: Request, res: Response) => {
-  const redirectUri = getRedirectUri(req);
-  const appId = process.env.FACEBOOK_APP_ID;
-  if (!appId) {
-    res.status(501).json({ error: 'Вход через Facebook не настроен на этом сервере.' });
-    return;
-  }
-
-  const params = new URLSearchParams({
-    client_id: appId,
-    redirect_uri: redirectUri,
-    response_type: 'code',
-    scope: 'email,public_profile',
-    state: 'facebook'
-  });
-
-  const authUrl = `https://www.facebook.com/v18.0/dialog/oauth?${params.toString()}`;
-  res.json({
-    url: authUrl,
-    redirectUri,
-    provider: 'Facebook',
-    hasRealCredentials: !!process.env.FACEBOOK_APP_ID
-  });
-});
-
-// 3. OAuth Callback Handler matching OAuth Skill (iframe & popup postMessage)
-app.get(['/auth/callback', '/auth/callback/'], (req: Request, res: Response) => {
-  // Values are JSON-encoded (and '<' escaped) before being placed in the inline script to prevent XSS.
-  const safeJs = (v: unknown) => JSON.stringify(String(v ?? '')).replace(/</g, '\\u003c');
-  const code = safeJs(req.query.code || '');
-  const provider = safeJs(req.query.state || 'oauth');
-
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="ru">
-      <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Apsatarov Authentication Callback</title>
-        <style>
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-            background: #090d16;
-            color: #f1f5f9;
-          }
-          .box {
-            background: #131c2e;
-            border: 1px solid #1e293b;
-            border-radius: 20px;
-            padding: 36px 32px;
-            max-width: 380px;
-            text-align: center;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
-          }
-          .icon {
-            font-size: 36px;
-            margin-bottom: 12px;
-          }
-          .title {
-            font-size: 16px;
-            font-weight: 700;
-            margin: 0 0 6px 0;
-            color: #ffffff;
-          }
-          .subtitle {
-            font-size: 12px;
-            color: #94a3b8;
-            margin: 0;
-            line-height: 1.5;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="box">
-          <div class="icon">✓</div>
-          <h2 class="title">Авторизация подтверждена</h2>
-          <p class="subtitle">Передача профиля в систему Apsatarov. Окно закроется автоматически...</p>
-        </div>
-        <script>
-          try {
-            if (window.opener) {
-              window.opener.postMessage({
-                type: 'OAUTH_AUTH_SUCCESS',
-                provider: ${provider},
-                code: ${code},
-                timestamp: Date.now()
-              }, window.location.origin);
-              setTimeout(function() {
-                window.close();
-              }, 600);
-            } else {
-              window.location.href = '/';
-            }
-          } catch(err) {
-            console.error('Popup postMessage error:', err);
-          }
-        </script>
-      </body>
-    </html>
-  `);
+// New person from Google: name and e-mail for the sign-up form
+app.get('/api/auth/google/pending', (req: Request, res: Response) => {
+  res.json({ pending: getPendingGoogle(req) });
 });
 
 const authLimiter = rateLimiter(20, 60_000);
@@ -578,6 +480,10 @@ app.post('/api/auth/login', authLimiter, (req: Request, res: Response) => {
   }
 
   const user = findAccountByEmail(email);
+  if (user && !user.passwordHash) {
+    res.status(401).json({ error: 'Этот аккаунт входит через Google. Нажмите «Войти через Google».' });
+    return;
+  }
   if (!user || !verifyPassword(password, user.passwordHash)) {
     res.status(401).json({ error: 'Неверный email или пароль. Если у вас нет аккаунта — зарегистрируйтесь.' });
     return;
@@ -589,7 +495,14 @@ app.post('/api/auth/login', authLimiter, (req: Request, res: Response) => {
 
 // 5. Registration (self-service roles only) — also opens a session.
 app.post('/api/auth/register', authLimiter, (req: Request, res: Response) => {
-  const { fullName, email, phone, password, role, inviteToken, clubName, alsoCompetes, consents } = req.body || {};
+  const { fullName, phone, password, role, inviteToken, clubName, alsoCompetes, consents, google } = req.body || {};
+  // Sign-up through Google: the e-mail is the one Google confirmed, never the one from the form; no password.
+  const pending = google === true ? getPendingGoogle(req) : null;
+  if (google === true && !pending) {
+    res.status(400).json({ error: 'Время регистрации через Google вышло. Нажмите «Войти через Google» ещё раз.' });
+    return;
+  }
+  const email = pending ? pending.email : req.body?.email;
 
   // An invite link fixes the role (e.g. referee). Without one, only self-service roles are possible.
   let invite: ReturnType<typeof findValidInvite> = null;
@@ -609,7 +522,7 @@ app.post('/api/auth/register', authLimiter, (req: Request, res: Response) => {
     res.status(400).json({ error: 'Пожалуйста, укажите корректный e-mail.' });
     return;
   }
-  if (!password || typeof password !== 'string' || password.length < 8) {
+  if (!pending && (!password || typeof password !== 'string' || password.length < 8)) {
     res.status(400).json({ error: 'Пароль должен состоять минимум из 8 символов.' });
     return;
   }
@@ -626,12 +539,12 @@ app.post('/api/auth/register', authLimiter, (req: Request, res: Response) => {
   const account: StoredUserAccount = {
     id: `usr-${crypto.randomUUID()}`,
     email: email.trim().toLowerCase(),
-    passwordHash: hashPassword(password),
+    passwordHash: pending ? '' : hashPassword(password),
     fullName: fullName.trim().slice(0, 120),
     phone: phone ? String(phone).trim().slice(0, 40) : undefined,
     clubName: clubName ? String(clubName).trim().slice(0, 120) : undefined,
     role: invite ? invite.record.role : SELF_SERVICE_ROLES.has(role) ? role : 'athlete',
-    provider: 'credentials',
+    provider: pending ? 'google' : 'credentials',
     isVerified: true,
     confirmedAt: new Date().toISOString(),
     createdAt: new Date().toISOString()
@@ -643,16 +556,10 @@ app.post('/api/auth/register', authLimiter, (req: Request, res: Response) => {
     invite.record.uses += 1;
     saveDb();
   }
+  if (pending) clearPendingGoogle(req, res);
   createSession(req, res, account.id);
 
   res.json({ success: true, requiresProfileConfirmation: true, user: publicUser(account) });
-});
-
-// 6. Social login needs a real OAuth code exchange, which is not implemented yet.
-app.post('/api/auth/social/verify', (_req: Request, res: Response) => {
-  res.status(501).json({
-    error: 'Вход через Google/Facebook пока не подключён. Используйте вход по email и паролю.'
-  });
 });
 
 // 7. Profile confirmation — only for the signed-in user; the role cannot be changed here.

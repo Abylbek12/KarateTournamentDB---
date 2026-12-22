@@ -724,7 +724,7 @@ export interface AuthenticatedUserProfile {
   fullName: string;
   phone?: string;
   role: UserRole;
-  provider: 'credentials' | 'google' | 'facebook';
+  provider: 'credentials' | 'google';
   avatarUrl?: string;
   licenseCode?: string;
   clubName?: string;

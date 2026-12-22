@@ -24,7 +24,7 @@ import { UserRole, AuthenticatedUserProfile } from '../types/schema';
 
 // ----------------------------------------------------------------------
 // ----------------------------------------------------------------------
-// SOCIAL ICONS (Google & Facebook)
+// GOOGLE ICON
 // ----------------------------------------------------------------------
 const GoogleIcon: React.FC = () => (
   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -47,12 +47,6 @@ const GoogleIcon: React.FC = () => (
   </svg>
 );
 
-const FacebookIcon: React.FC = () => (
-  <svg className="w-4 h-4 fill-current text-white shrink-0" viewBox="0 0 24 24">
-    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-  </svg>
-);
-
 // ----------------------------------------------------------------------
 // 1. AUTH & LOGIN MODAL WITH REAL OAUTH & PROFILE CONFIRMATION
 // ----------------------------------------------------------------------
@@ -70,6 +64,10 @@ interface AuthModalProps {
   inviteToken?: string | null;
   /** Public link (?join=athlete / ?join=coach): role chosen in advance, but the person may change it. */
   suggestedRole?: UserRole | null;
+  /** New person confirmed by Google: finishes the sign-up without a password. */
+  googleProfile?: { email: string; name: string } | null;
+  /** Why the sign-in with Google did not work. */
+  googleError?: string | null;
 }
 
 const LOCKED_ROLE_LABELS: Partial<Record<UserRole, string>> = {
@@ -91,7 +89,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   language,
   lockedRole,
   inviteToken,
-  suggestedRole
+  suggestedRole,
+  googleProfile,
+  googleError
 }) => {
   const trL = (ru: string, ky: string, en: string) => (language === 'ky' ? ky : language === 'en' ? en : ru);
   // Mode: 'login' | 'register' | 'confirm_profile'
@@ -138,42 +138,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   // Quick fill helper toggle
   const [showDemoAccounts, setShowDemoAccounts] = useState(false);
 
-  // Listen for real OAuth Popup PostMessage (OAuth Skill requirement)
+  // Back from Google: a new person finishes the sign-up here, an error is explained
   useEffect(() => {
-    const handleMessage = async (event: MessageEvent) => {
-      // Validate origin is from AI Studio preview or localhost
-      if (event.origin !== window.location.origin) {
-        return;
-      }
-
-      if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
-        const { provider, code } = event.data;
-        setIsSubmitting(true);
-        try {
-          const res = await fetch('/api/auth/social/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ provider, code })
-          });
-
-          const data = await res.json();
-          if (!res.ok) {
-            setErrorMessage(data.error || 'Ошибка завершения OAuth авторизации.');
-          } else if (data.user) {
-            setPendingProfileUser(data.user);
-            setActiveTab('confirm_profile');
-          }
-        } catch (err: any) {
-          setErrorMessage('Ошибка завершения OAuth авторизации.');
-        } finally {
-          setIsSubmitting(false);
-        }
-      }
-    };
-
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, []);
+    if (googleProfile) setRegFullName((name) => name || googleProfile.name);
+  }, [googleProfile]);
+  useEffect(() => {
+    if (!isOpen || !googleError) return;
+    setErrorMessage(
+      googleError === 'cancelled'
+        ? trL('Вход через Google отменён.', 'Google аркылуу кирүү токтотулду.', 'Google sign-in was cancelled.')
+        : googleError === 'expired'
+          ? trL('Время входа вышло. Нажмите «Войти через Google» ещё раз.', 'Кирүү убактысы бүттү. «Google аркылуу кирүү» баскычын кайра басыңыз.', 'The sign-in timed out. Tap “Sign in with Google” again.')
+          : googleError === 'unavailable'
+            ? trL('Вход через Google пока не подключён. Войдите по e-mail и паролю.', 'Google аркылуу кирүү азырынча туташтырылган эмес. E-mail жана сырсөз менен кириңиз.', 'Google sign-in is not set up yet. Use your e-mail and password.')
+            : trL('Не получилось войти через Google. Попробуйте ещё раз.', 'Google аркылуу кирүү болбой калды. Кайра аракет кылыңыз.', 'Google sign-in did not work. Please try again.')
+    );
+  }, [isOpen, googleError]);
 
   if (!isOpen) return null;
 
@@ -220,36 +200,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  // 2. Handle Real OAuth Flow via Popup (Google & Facebook)
-  const handleSocialLogin = async (provider: 'Google' | 'Facebook') => {
-    setErrorMessage(null);
-    setIsSubmitting(true);
-
-    try {
-      const endpoint = provider === 'Google' ? '/api/auth/google/url' : '/api/auth/facebook/url';
-      const res = await fetch(endpoint);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Не удалось получить URL авторизации');
-      }
-      const { url } = await res.json();
-
-      // Open OAuth provider URL directly in popup (Mandatory OAuth Skill Rule)
-      const popupWindow = window.open(
-        url,
-        `tatami_${provider.toLowerCase()}_oauth`,
-        'width=600,height=720,status=no,resizable=yes,scrollbars=yes'
-      );
-
-      if (!popupWindow) {
-        setErrorMessage('Браузер заблокировал всплывающее окно. Разрешите всплывающие окна для этого сайта.');
-      }
-    } catch (err: any) {
-      setErrorMessage(err.message || `Ошибка авторизации через ${provider}.`);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  // 2. Google: the whole page goes to Google and comes back (works on phones, no pop-up to be blocked)
+  const googleParams = new URLSearchParams();
+  if (inviteToken) googleParams.set('invite', inviteToken);
+  else if (suggestedRole) googleParams.set('join', suggestedRole === 'club_coach' ? 'coach' : 'athlete');
+  const googleButton = (
+    <a
+      href={`/api/auth/google/start?${googleParams}`}
+      className="w-full py-2.5 px-4 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors font-sans"
+    >
+      <GoogleIcon />
+      <span>{trL('Войти через Google', 'Google аркылуу кирүү', 'Sign in with Google')}</span>
+    </a>
+  );
 
   // 3. Handle Registration Form Submission
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -260,15 +223,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage(trL('Укажите ваше имя и фамилию', 'Атыңызды жана фамилияңызды жазыңыз', 'Enter your full name'));
       return;
     }
-    if (!regEmail.trim()) {
+    if (!googleProfile && !regEmail.trim()) {
       setErrorMessage(trL('Укажите e-mail', 'E-mail жазыңыз', 'Enter your email'));
       return;
     }
-    if (!regPassword || regPassword.length < 8) {
+    if (!googleProfile && (!regPassword || regPassword.length < 8)) {
       setErrorMessage(trL('Пароль должен состоять минимум из 8 символов', 'Сырсөз кеминде 8 белгиден турушу керек', 'Password must be at least 8 characters'));
       return;
     }
-    if (regPassword !== regConfirmPassword) {
+    if (!googleProfile && regPassword !== regConfirmPassword) {
       setErrorMessage(trL('Введенные пароли не совпадают', 'Киргизилген сырсөздөр дал келбейт', 'Passwords do not match'));
       return;
     }
@@ -284,9 +247,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName: regFullName,
-          email: regEmail,
+          ...(googleProfile ? { google: true } : { email: regEmail, password: regPassword }),
           phone: regPhone,
-          password: regPassword,
           role: lockedRole || regRole,
           inviteToken: inviteToken || undefined,
           clubName: regClubName || undefined,
@@ -302,6 +264,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
+      if (googleProfile) {
+        onAuthenticated(data.user);
+        onClose();
+        return;
+      }
       setPendingProfileUser(data.user);
       setActiveTab('confirm_profile');
     } catch (err: any) {
@@ -468,27 +435,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </span>
                     </div>
 
-                    {/* Sign in with Facebook (Real API Integration) */}
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => handleSocialLogin('Facebook')}
-                      className="w-full py-2.5 px-4 rounded-md bg-[#4267b2] hover:bg-[#365899] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors font-sans"
-                    >
-                      <FacebookIcon />
-                      <span>Sign in with Facebook</span>
-                    </button>
-
-                    {/* Sign in with Google (Real API Integration) */}
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => handleSocialLogin('Google')}
-                      className="w-full py-2.5 px-4 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/90 text-xs font-semibold flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors font-sans mt-2"
-                    >
-                      <GoogleIcon />
-                      <span>Sign in with Google</span>
-                    </button>
+                    {googleButton}
                   </form>
                 </div>
 
@@ -549,6 +496,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </h3>
                   </div>
 
+                  {googleProfile ? (
+                    <p className="pb-3 text-center text-xs text-slate-600 font-sans">
+                      {trL('Google подтвердил ваш e-mail. Осталось выбрать роль и отметить согласия — пароль не нужен.', 'Google сиздин e-mail дарегиңизди ырастады. Ролду тандап, макулдуктарды белгилеңиз — сырсөз керек эмес.', 'Google has confirmed your e-mail. Choose your role and tick the consents — no password needed.')}
+                    </p>
+                  ) : (
+                    <div className="pb-3">{googleButton}</div>
+                  )}
+
                   <form onSubmit={handleRegisterSubmit} className="space-y-2.5">
                     {/* Full Name */}
                     <div>
@@ -573,7 +528,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <input
                         type="email"
                         placeholder="user@example.com"
-                        value={regEmail}
+                        value={googleProfile ? googleProfile.email : regEmail}
+                        readOnly={!!googleProfile}
                         onChange={(e) => setRegEmail(e.target.value)}
                         required
                         className="w-full rounded-full bg-white border border-slate-200/80 px-4 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#38a3a5] shadow-2xs font-sans"
@@ -594,6 +550,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       />
                     </div>
 
+                    {!googleProfile && (
+                    <>
                     {/* Password */}
                     <div>
                       <label className="block text-[11px] font-semibold text-[#2c5270] mb-1 font-sans">
@@ -623,6 +581,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         className="w-full rounded-full bg-white border border-slate-200/80 px-4 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#38a3a5] shadow-2xs font-sans"
                       />
                     </div>
+                    </>
+                    )}
 
                     {/* Role: fixed by the invitation link, otherwise athlete or coach */}
                     {lockedRole ? (
@@ -784,12 +744,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <span className="tabular-nums text-slate-800">{pendingProfileUser.email}</span>
                   </div>
 
-                  {(pendingProfileUser.provider === 'google' || pendingProfileUser.provider === 'facebook') && (
+                  {pendingProfileUser.provider === 'google' && (
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="text-slate-400">Вход через:</span>
                       <span className="font-semibold text-slate-700 flex items-center gap-1">
-                        {pendingProfileUser.provider === 'google' ? <GoogleIcon /> : <FacebookIcon />}
-                        <span>{pendingProfileUser.provider === 'google' ? 'Google' : 'Facebook'}</span>
+                        <GoogleIcon />
+                        <span>Google</span>
                       </span>
                     </div>
                   )}
